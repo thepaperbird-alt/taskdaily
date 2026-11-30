@@ -14,13 +14,15 @@ export default function TagSelector({
     dailyId,
     assignedTags = [],
     hideTagsInText,
-    onTagChange
+    onTagChange,
+    triggerClassName
 }: {
     taskId?: string;
     dailyId?: string;
     assignedTags: Tag[];
     hideTagsInText?: string;
     onTagChange?: (tags: Tag[]) => void;
+    triggerClassName?: string;
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -117,7 +119,10 @@ export default function TagSelector({
                     ))}
                 <button
                     onClick={handleOpen}
-                    className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-0.5"
+                    className={cn(
+                        "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-0.5",
+                        triggerClassName
+                    )}
                 >
                     <TagIcon size={14} />
                 </button>

@@ -27,7 +27,7 @@ function getHashColor(str: string) {
     return colors[index];
 }
 
-export default function HashtagText({ text }: { text: string }) {
+export default function HashtagText({ text, monochrome = false }: { text: string; monochrome?: boolean }) {
     const segments = useMemo(() => {
         if (!text) return [];
         // Split by hashtag regex (capture group keeps the tag)
@@ -41,7 +41,7 @@ export default function HashtagText({ text }: { text: string }) {
         <span>
             {segments.map((part, i) => {
                 if (part.startsWith('#')) {
-                    const colorClass = getHashColor(part);
+                    const colorClass = monochrome ? 'bg-black/10 text-black' : getHashColor(part);
                     return (
                         <span key={i} className={`rounded px-1 py-0.5 text-[0.9em] font-medium ${colorClass}`}>
                             {part}
