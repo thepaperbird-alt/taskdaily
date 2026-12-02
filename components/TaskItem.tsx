@@ -55,7 +55,7 @@ export default function TaskItem({ task }: { task: Task }) {
                 "flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border group shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-all",
                 completed
                     ? "bg-white/60 dark:bg-[#222227] border-black/[0.06] dark:border-white/[0.06] text-neutral-500 dark:text-neutral-400"
-                    : "bg-[var(--note-yellow)] border-[var(--note-yellow-border)] text-[var(--note-yellow-ink)] hover:shadow-md"
+                    : "bg-[var(--task-pink)] border-[var(--task-pink-border)] text-[var(--task-pink-ink)] hover:shadow-md"
             )}
         >
             <button

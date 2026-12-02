@@ -443,7 +443,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
             <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 pb-16">
                 {/* TODAY highlight box */}
                 {today && routines.some(r => r.days.includes(today)) && (
-                    <div className="bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] rounded-[18px] p-3.5 relative overflow-hidden shadow-sm mb-3 text-[var(--note-yellow-ink)]">
+                    <div className="bg-[var(--routine-green)] border border-[var(--routine-green-border)] rounded-[18px] p-3.5 relative overflow-hidden shadow-sm mb-3 text-[var(--routine-green-ink)]">
                         <div className="flex items-center justify-between mb-2.5 border-b border-black/10 pb-2">
                             <div className="flex items-center gap-2">
                                 <span className="flex h-2 w-2 rounded-full bg-black/70" />

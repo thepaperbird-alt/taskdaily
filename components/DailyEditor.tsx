@@ -40,6 +40,30 @@ function serializeLines(lines: NoteLineItem[]): string {
     return lines.map((l) => (l.isBullet ? `- ${l.text}` : l.text)).join('\n');
 }
 
+function renderHashtagCapsules(text: string, mode: 'overlay' | 'inline') {
+    if (!text) return null;
+    const parts = text.split(/(#\w+)/g);
+    return parts.map((part, i) => {
+        if (/^#\w+$/.test(part)) {
+            return (
+                <span
+                    key={i}
+                    className={cn(
+                        "bg-white text-[#1d4ed8] rounded-full shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.05)]",
+                        mode === 'overlay'
+                            ? "px-[3px] -mx-[3px] py-[1px]"
+                            : "px-2 py-0.5 mx-0.5 text-[10.5px] font-medium inline-block leading-tight"
+                    )}
+                    style={mode === 'overlay' ? { boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' } : undefined}
+                >
+                    {part}
+                </span>
+            );
+        }
+        return <span key={i}>{part}</span>;
+    });
+}
+
 function AutoResizeTextarea({
     value,
     textareaRef,
@@ -80,24 +104,34 @@ function AutoResizeTextarea({
         return () => observer.disconnect();
     }, [resize]);
 
+    const renderedMirror = useMemo(() => renderHashtagCapsules(value, 'overlay'), [value]);
+
     return (
-        <textarea
-            ref={(el) => {
-                localRef.current = el;
-                textareaRef(el);
-            }}
-            rows={1}
-            spellCheck={false}
-            value={value}
-            placeholder={placeholder}
-            onChange={onChange}
-            onKeyDown={onKeyDown}
-            onFocus={onFocus}
-            onSelect={onSelect}
-            onPaste={onPaste}
-            className="font-typewriter block w-full bg-transparent text-[11.5px] leading-[1.7] text-[var(--note-yellow-ink)] placeholder:text-black/35 resize-none overflow-hidden focus:outline-none selection:bg-black/15 p-0 m-0 border-0"
-            style={{ caretColor: '#141412' }}
-        />
+        <div className="relative w-full">
+            <div
+                aria-hidden="true"
+                className="font-typewriter absolute inset-0 w-full text-[11.5px] leading-[1.7] text-[var(--note-yellow-ink)] whitespace-pre-wrap break-words pointer-events-none select-none p-0 m-0 border-0"
+            >
+                {renderedMirror}
+            </div>
+            <textarea
+                ref={(el) => {
+                    localRef.current = el;
+                    textareaRef(el);
+                }}
+                rows={1}
+                spellCheck={false}
+                value={value}
+                placeholder={placeholder}
+                onChange={onChange}
+                onKeyDown={onKeyDown}
+                onFocus={onFocus}
+                onSelect={onSelect}
+                onPaste={onPaste}
+                className="font-typewriter relative z-10 block w-full bg-transparent text-[11.5px] leading-[1.7] text-transparent placeholder:text-black/35 resize-none overflow-hidden focus:outline-none selection:bg-black/15 selection:text-transparent whitespace-pre-wrap break-words p-0 m-0 border-0"
+                style={{ caretColor: '#141412' }}
+            />
+        </div>
     );
 }
 
@@ -690,7 +724,7 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
                                                         className="absolute left-3 top-[16px] w-[5px] h-[5px] rounded-full border-[1.25px] border-[#181816]/85"
                                                     />
                                                 )}
-                                                {line.text}
+                                                {renderHashtagCapsules(line.text, 'inline')}
                                             </div>
                                         ))}
                                 </div>

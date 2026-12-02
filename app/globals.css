@@ -33,6 +33,12 @@
   --note-yellow: #f4fe4c;
   --note-yellow-border: #e4ee38;
   --note-yellow-ink: #181816;
+  --task-pink: #ffd6e7;
+  --task-pink-border: #f5b9d2;
+  --task-pink-ink: #181816;
+  --routine-green: #cbf7dd;
+  --routine-green-border: #adebc7;
+  --routine-green-ink: #181816;
 
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(0, 0, 0, 0.2);
@@ -63,6 +69,12 @@
     --note-yellow: #e5ee42;
     --note-yellow-border: #ccd535;
     --note-yellow-ink: #141412;
+    --task-pink: #f4c6d9;
+    --task-pink-border: #dfa7be;
+    --task-pink-ink: #141412;
+    --routine-green: #b8e8cc;
+    --routine-green-border: #97d4b0;
+    --routine-green-ink: #141412;
 
     --scrollbar-thumb: rgba(255, 255, 255, 0.2);
   }
@@ -86,6 +98,12 @@
   --note-yellow: #e5ee42;
   --note-yellow-border: #ccd535;
   --note-yellow-ink: #141412;
+  --task-pink: #f4c6d9;
+  --task-pink-border: #dfa7be;
+  --task-pink-ink: #141412;
+  --routine-green: #b8e8cc;
+  --routine-green-border: #97d4b0;
+  --routine-green-ink: #141412;
 
   --scrollbar-thumb: rgba(255, 255, 255, 0.2);
 }
@@ -107,6 +125,12 @@
   --note-yellow: #f4fe4c;
   --note-yellow-border: #e4ee38;
   --note-yellow-ink: #181816;
+  --task-pink: #ffd6e7;
+  --task-pink-border: #f5b9d2;
+  --task-pink-ink: #181816;
+  --routine-green: #cbf7dd;
+  --routine-green-border: #adebc7;
+  --routine-green-ink: #181816;
 
   --scrollbar-thumb: rgba(0, 0, 0, 0.2);
 }
