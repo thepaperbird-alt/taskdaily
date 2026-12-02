@@ -12,14 +12,15 @@ export default function HashtagDropdown({
     if (!isOpen || tags.length === 0) return null;
 
     return (
-        <div className="absolute z-50 w-48 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md shadow-lg mt-1 max-h-48 overflow-y-auto">
+        <div className="absolute z-50 left-5 bottom-5 w-52 tactile-panel rounded-[18px] shadow-xl p-1.5 max-h-48 overflow-y-auto">
             {tags.map((tag, index) => (
                 <button
                     key={tag.id}
+                    type="button"
                     onClick={() => onSelect(tag.name)}
-                    className={`w-full text-left px-3 py-2 text-sm transition-colors font-mono ${index === selectedIndex
-                        ? "bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white"
-                        : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                    className={`w-full text-left px-3 py-1.5 rounded-full text-xs transition-colors font-mono cursor-pointer ${index === selectedIndex
+                        ? "bg-neutral-900 text-white dark:bg-[#f4fe4c] dark:text-black font-semibold"
+                        : "text-neutral-700 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/10"
                         }`}
                 >
                     #{tag.name}

@@ -3,12 +3,12 @@ import { X, Loader2, Sparkles } from 'lucide-react';
 import { addMediaItem, updateMediaItem, MediaItem } from '@/actions/watchlist';
 import { cn } from '@/lib/utils';
 
-export default function AddMediaModal({ 
-    status, 
+export default function AddMediaModal({
+    status,
     onClose,
     editItem
-}: { 
-    status: 'to_watch' | 'current' | 'completed', 
+}: {
+    status: 'to_watch' | 'current' | 'completed',
     onClose: () => void,
     editItem?: MediaItem | null
 }) {
@@ -55,65 +55,90 @@ export default function AddMediaModal({
         }
     };
 
+    const mediaTypes = [
+        { id: 'movie', label: 'Movie' },
+        { id: 'tv', label: 'Show' },
+        { id: 'game', label: 'Game' },
+        { id: 'book', label: 'Book' },
+        { id: 'gadget', label: 'Shopping' },
+        { id: 'travel', label: 'Travel' },
+    ] as const;
+
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="bg-[#F8F9FA] dark:bg-neutral-900 w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden border-2 border-dashed border-neutral-300 dark:border-neutral-700 animate-in zoom-in-95 duration-200">
-                <div className="flex justify-between items-center p-6 border-b-2 border-dashed border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-                    <h2 className="text-xl font-bold text-neutral-900 dark:text-white">{editItem ? 'Edit Media' : 'Add to Lists'}</h2>
-                    <button onClick={onClose} className="p-2 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-full transition-colors text-neutral-600 dark:text-neutral-400">
-                        <X size={20} />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+            <div className="tactile-panel w-full max-w-md rounded-[26px] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                <div className="flex justify-between items-center px-6 py-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+                    <h2 className="text-base font-bold text-neutral-900 dark:text-white">
+                        {editItem ? 'Edit Item' : 'Add to Lists'}
+                    </h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-8 h-8 tactile-pill rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-white dark:hover:bg-[#35353d] transition-colors cursor-pointer"
+                        aria-label="Close modal"
+                    >
+                        <X size={16} />
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-5">
+                <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">Title <span className="text-red-500">*</span></label>
-                        <input 
-                            type="text" 
+                        <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 px-1">
+                            Title <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="text"
                             required
                             autoFocus
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
-                            className="w-full text-lg p-3 rounded-xl border-2 border-neutral-200 focus:border-black dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:focus:border-neutral-400 outline-none transition-all shadow-sm"
+                            className="w-full text-sm px-4 py-2.5 rounded-full tactile-pill focus:outline-none focus:ring-2 focus:ring-neutral-400/40 font-mono"
                             placeholder="Interstellar, Breaking Bad..."
                         />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">Type</label>
-                            <div className="flex bg-white dark:bg-neutral-800 rounded-xl p-1 border-2 border-neutral-200 dark:border-neutral-700 shadow-sm overflow-x-auto hide-scrollbar">
-                                <button type="button" onClick={() => setType('movie')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'movie' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Movie</button>
-                                <button type="button" onClick={() => setType('tv')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'tv' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Show</button>
-                                <button type="button" onClick={() => setType('game')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'game' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Game</button>
-                                <button type="button" onClick={() => setType('book')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'book' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Book</button>
-                                <button type="button" onClick={() => setType('gadget')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'gadget' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Shopping</button>
-                                <button type="button" onClick={() => setType('travel')} className={cn("flex-1 px-2 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", type === 'travel' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700")}>Travel</button>
-                            </div>
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 px-1">Type</label>
+                        <div className="flex flex-wrap gap-1.5 bg-[var(--shell-track)] rounded-2xl p-1.5">
+                            {mediaTypes.map((m) => (
+                                <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => setType(m.id)}
+                                    className={cn(
+                                        "flex-1 min-w-[70px] px-2.5 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer",
+                                        type === m.id
+                                            ? "bg-white dark:bg-[#35353d] text-neutral-900 dark:text-white shadow-sm"
+                                            : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                                    )}
+                                >
+                                    {m.label}
+                                </button>
+                            ))}
                         </div>
-                        
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">
-                                {type === 'game' ? 'Platform' : type === 'gadget' ? 'Store' : type === 'travel' ? 'Destination' : type === 'book' ? 'Platform' : 'Platform / Network'}
-                            </label>
-                            <input 
-                                type="text" 
-                                value={platform}
-                                onChange={(e) => setPlatform(e.target.value)}
-                                className="w-full p-2.5 rounded-xl border-2 border-neutral-200 focus:border-black dark:border-neutral-700 dark:bg-neutral-800 dark:text-white outline-none text-sm transition-all"
-                                placeholder={type === 'game' ? "PS5, PC, Switch..." : (type === 'gadget' ? "Amazon, BestBuy..." : (type === 'travel' ? "Bali, Tokyo, Iceland..." : type === 'book' ? "Kindle, Audible, Library..." : "Netflix, HBO..."))}
-                            />
-                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 px-1">
+                            {type === 'game' ? 'Platform' : type === 'gadget' ? 'Store' : type === 'travel' ? 'Destination' : type === 'book' ? 'Platform' : 'Platform / Network'}
+                        </label>
+                        <input
+                            type="text"
+                            value={platform}
+                            onChange={(e) => setPlatform(e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-full tactile-pill focus:outline-none focus:ring-2 focus:ring-neutral-400/40 text-sm"
+                            placeholder={type === 'game' ? "PS5, PC, Switch..." : (type === 'gadget' ? "Amazon, Apple..." : (type === 'travel' ? "Bali, Tokyo, Iceland..." : type === 'book' ? "Kindle, Audible..." : "Netflix, HBO..."))}
+                        />
                     </div>
 
                     {type === 'tv' && (
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">Season / Episode</label>
-                            <input 
-                                type="text" 
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 px-1">Season / Episode</label>
+                            <input
+                                type="text"
                                 value={season}
                                 onChange={(e) => setSeason(e.target.value)}
-                                className="w-full p-2.5 rounded-xl border-2 border-neutral-200 focus:border-black dark:border-neutral-700 dark:bg-neutral-800 dark:text-white outline-none text-sm transition-all"
+                                className="w-full px-4 py-2.5 rounded-full tactile-pill focus:outline-none text-sm font-mono"
                                 placeholder="S01E03"
                             />
                         </div>
@@ -121,62 +146,49 @@ export default function AddMediaModal({
 
                     {type === 'book' && (
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">Medium</label>
-                            <div className="flex bg-white dark:bg-neutral-800 rounded-xl p-1 border-2 border-neutral-200 dark:border-neutral-700 shadow-sm w-full">
-                                <button 
-                                    type="button" 
-                                    onClick={() => setMedium('physical')} 
-                                    className={cn(
-                                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", 
-                                        medium === 'physical' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700"
-                                    )}
-                                >
-                                    Physical
-                                </button>
-                                <button 
-                                    type="button" 
-                                    onClick={() => setMedium('digital')} 
-                                    className={cn(
-                                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", 
-                                        medium === 'digital' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700"
-                                    )}
-                                >
-                                    Digital
-                                </button>
-                                <button 
-                                    type="button" 
-                                    onClick={() => setMedium('audio')} 
-                                    className={cn(
-                                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap", 
-                                        medium === 'audio' ? "bg-black text-white" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700"
-                                    )}
-                                >
-                                    Audio
-                                </button>
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 px-1">Medium</label>
+                            <div className="flex bg-[var(--shell-track)] rounded-full p-1 w-full">
+                                {(['physical', 'digital', 'audio'] as const).map((m) => (
+                                    <button
+                                        key={m}
+                                        type="button"
+                                        onClick={() => setMedium(m)}
+                                        className={cn(
+                                            "flex-1 py-1.5 text-xs font-semibold rounded-full transition-colors capitalize cursor-pointer",
+                                            medium === m
+                                                ? "bg-white dark:bg-[#35353d] text-neutral-900 dark:text-white shadow-sm"
+                                                : "text-neutral-500 dark:text-neutral-400"
+                                        )}
+                                    >
+                                        {m}
+                                    </button>
+                                ))}
                             </div>
                         </div>
                     )}
 
                     <div className="space-y-1.5">
-                        <div className="flex justify-between items-center">
-                            <label className="text-xs font-bold uppercase tracking-widest text-neutral-500">Summary (Optional)</label>
-                            <span className="text-[10px] text-blue-500 font-bold flex items-center gap-1"><Sparkles size={10} /> AI Auto-Fill if blank</span>
+                        <div className="flex justify-between items-center px-1">
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">Summary (Optional)</label>
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
+                                <Sparkles size={10} /> AI Auto-Fill if blank
+                            </span>
                         </div>
-                        <textarea 
+                        <textarea
                             value={summary}
                             onChange={(e) => setSummary(e.target.value)}
-                            className="w-full p-3 rounded-xl border-2 border-neutral-200 focus:border-black dark:border-neutral-700 dark:bg-neutral-800 dark:text-white outline-none text-sm transition-all resize-none h-24 font-mono shadow-sm"
-                            placeholder="Add your own thoughts or leave blank for magic..."
+                            className="w-full p-3.5 rounded-[18px] tactile-pill focus:outline-none text-xs transition-all resize-none h-24 font-mono"
+                            placeholder="Add your own thoughts or leave blank..."
                         />
                     </div>
 
-                    <div className="pt-2">
-                        <button 
-                            type="submit" 
+                    <div className="pt-1">
+                        <button
+                            type="submit"
                             disabled={loading || !title.trim()}
-                            className="w-full bg-black hover:bg-neutral-800 text-white dark:bg-white dark:text-black dark:hover:bg-neutral-200 py-4 rounded-xl font-bold text-lg shadow-xl shadow-black/10 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="w-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-[var(--note-yellow)] dark:text-black py-3 rounded-full font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
                         >
-                            {loading ? <><Loader2 size={18} className="animate-spin" /> Saving...</> : (editItem ? "Save Changes" : "Add to Dashboard")}
+                            {loading ? <><Loader2 size={16} className="animate-spin" /> Saving...</> : (editItem ? "Save Changes" : "Add to Lists")}
                         </button>
                     </div>
                 </form>
@@ -184,4 +196,3 @@ export default function AddMediaModal({
         </div>
     );
 }
-

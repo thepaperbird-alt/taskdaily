@@ -1,54 +1,150 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { List, ListOrdered, Strikethrough, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Tag as TagIcon } from 'lucide-react';
 import { format, isToday, addDays, subDays } from 'date-fns';
-import { cn } from '@/lib/utils';
+import { cn, getTagPillClass } from '@/lib/utils';
+import { extractHashtags } from '@/lib/hashtags';
 import { createOrUpdateDaily } from '@/actions/dailies';
-import { Daily } from '@/lib/types';
+import { Daily, Tag } from '@/lib/types';
 import TagSelector from './TagSelector';
 import { useHashtagAutocomplete } from './useHashtagAutocomplete';
 import HashtagDropdown from './HashtagDropdown';
 import HashtagManager from './HashtagManager';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import MiniCalendar from './MiniCalendar';
 
-export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; date: Date; allTags?: any[] }) {
+interface NoteLineItem {
+    id: string;
+    isBullet: boolean;
+    text: string;
+}
+
+let globalLineSeq = 0;
+function nextLineId(): string {
+    globalLineSeq += 1;
+    return `nl-${globalLineSeq}`;
+}
+
+function parseContentToLines(raw: string): NoteLineItem[] {
+    const split = raw ? raw.split('\n') : [''];
+    return split.map((line) => {
+        if (line.startsWith('- ')) {
+            return { id: nextLineId(), isBullet: true, text: line.slice(2) };
+        }
+        return { id: nextLineId(), isBullet: false, text: line };
+    });
+}
+
+function serializeLines(lines: NoteLineItem[]): string {
+    return lines.map((l) => (l.isBullet ? `- ${l.text}` : l.text)).join('\n');
+}
+
+function AutoResizeTextarea({
+    value,
+    textareaRef,
+    placeholder,
+    onChange,
+    onKeyDown,
+    onFocus,
+    onSelect,
+    onPaste,
+}: {
+    value: string;
+    textareaRef: (el: HTMLTextAreaElement | null) => void;
+    placeholder?: string;
+    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+    onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+    onFocus: () => void;
+    onSelect: (e: React.SyntheticEvent<HTMLTextAreaElement>) => void;
+    onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
+}) {
+    const localRef = useRef<HTMLTextAreaElement | null>(null);
+
+    const resize = useCallback(() => {
+        const el = localRef.current;
+        if (!el) return;
+        el.style.height = '0px';
+        el.style.height = `${el.scrollHeight}px`;
+    }, []);
+
+    useLayoutEffect(() => {
+        resize();
+    }, [value, resize]);
+
+    useEffect(() => {
+        const el = localRef.current;
+        if (!el) return;
+        const observer = new ResizeObserver(() => resize());
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [resize]);
+
+    return (
+        <textarea
+            ref={(el) => {
+                localRef.current = el;
+                textareaRef(el);
+            }}
+            rows={1}
+            spellCheck={false}
+            value={value}
+            placeholder={placeholder}
+            onChange={onChange}
+            onKeyDown={onKeyDown}
+            onFocus={onFocus}
+            onSelect={onSelect}
+            onPaste={onPaste}
+            className="font-typewriter block w-full bg-transparent text-[11.5px] leading-[1.7] text-[var(--note-yellow-ink)] placeholder:text-black/35 resize-none overflow-hidden focus:outline-none selection:bg-black/15 p-0 m-0 border-0"
+            style={{ caretColor: '#141412' }}
+        />
+    );
+}
+
+export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; date: Date; allTags?: Tag[] }) {
     const [activeTab, setActiveTab] = useState<'daily' | 'hashtags'>('daily');
-    const [content, setContent] = useState(daily?.content || '');
 
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const overlayRef = useRef<HTMLDivElement>(null);
-    const router = useRouter();
+    const [lines, setLines] = useState<NoteLineItem[]>(() =>
+        parseContentToLines(daily?.content || '')
+    );
+    const [focusedIndex, setFocusedIndex] = useState<number>(0);
 
-    // Calendar state
+    const lineRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
+    const pendingFocusRef = useRef<{ index: number; pos: number } | null>(null);
+
     const [showCalendar, setShowCalendar] = useState(false);
     const calendarRef = useRef<HTMLDivElement>(null);
 
-    // Quick Note state
     const [noteInputValue, setNoteInputValue] = useState("");
-
-    // Autocomplete for content
-    const {
-        showDropdown: showContentDropdown,
-        filteredTags: contentFilteredTags,
-        selectedIndex: contentSelectedIndex,
-        handleKeyDown: handleContentKeyDown,
-        handleChange: handleContentChangeWrapper,
-        handleSelect: handleContentSelect,
-        selectTag: selectContentTag
-    } = useHashtagAutocomplete(content, setContent, allTags || []);
-
-
+    const [initialTopicFilter, setInitialTopicFilter] = useState<string | null>(null);
 
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const dailyId = daily?.id;
 
-    // Update local state when prop changes - ONLY if date changes
-    // This fixes the "auto-delete" bug caused by revalidation race conditions
-    useEffect(() => {
-        setContent(daily?.content || '');
-    }, [daily?.entry_date]); // Only update content if we switch days
+    const scheduleSave = useCallback((nextLines: NoteLineItem[]) => {
+        const serialized = serializeLines(nextLines);
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(async () => {
+            try {
+                await createOrUpdateDaily(format(date, 'yyyy-MM-dd'), serialized, dailyId);
+            } catch (err) {
+                console.error("Failed to save daily", err);
+            }
+        }, 1000);
+    }, [date, dailyId]);
+
+    useLayoutEffect(() => {
+        if (pendingFocusRef.current !== null) {
+            const { index, pos } = pendingFocusRef.current;
+            pendingFocusRef.current = null;
+            const targetEl = lineRefs.current[index];
+            if (targetEl) {
+                targetEl.focus();
+                const safePos = Math.min(pos, targetEl.value.length);
+                targetEl.setSelectionRange(safePos, safePos);
+            }
+        }
+    }, [lines]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -62,183 +158,298 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showCalendar]);
 
-    const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        handleContentChangeWrapper(e);
-        const newContent = e.target.value;
+    const activeLineText = lines[focusedIndex]?.text ?? '';
+    const setActiveLineText = useCallback((newText: string) => {
+        setLines((prev) => {
+            const idx = Math.min(focusedIndex, prev.length - 1);
+            const next = prev.map((item, i) => (i === idx ? { ...item, text: newText } : item));
+            scheduleSave(next);
+            return next;
+        });
+    }, [focusedIndex, scheduleSave]);
 
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(async () => {
-            try {
-                await createOrUpdateDaily(format(date, 'yyyy-MM-dd'), newContent, daily?.id);
-            } catch (err) {
-                console.error("Failed to save daily", err);
+    const {
+        showDropdown: showContentDropdown,
+        filteredTags: contentFilteredTags,
+        selectedIndex: contentSelectedIndex,
+        handleKeyDown: handleAutocompleteKeyDown,
+        handleChange: handleAutocompleteChange,
+        handleSelect: handleAutocompleteSelect,
+        selectTag: selectContentTag
+    } = useHashtagAutocomplete(activeLineText, setActiveLineText, allTags || []);
+
+    const fullContent = useMemo(() => serializeLines(lines), [lines]);
+
+    const dailyTags = daily?.tags;
+    const displayTags = useMemo(() => {
+        const seen = new Set<string>();
+        const result: string[] = [];
+        const contentTags = extractHashtags(fullContent);
+        for (const t of contentTags) {
+            const lower = t.toLowerCase();
+            if (!seen.has(lower)) {
+                seen.add(lower);
+                result.push(lower);
             }
-        }, 1000);
+        }
+        if (dailyTags) {
+            for (const t of dailyTags) {
+                const lower = t.name.toLowerCase();
+                if (!seen.has(lower)) {
+                    seen.add(lower);
+                    result.push(lower);
+                }
+            }
+        }
+        return result;
+    }, [fullContent, dailyTags]);
+
+    const handleLineChange = (index: number, e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        const rawVal = e.target.value;
+        const currentLine = lines[index];
+        if (!currentLine) return;
+
+        // Auto-convert leading "- " on a plain line into a circle bullet note
+        if (!currentLine.isBullet && rawVal.startsWith('- ')) {
+            const stripped = rawVal.slice(2);
+            const cursorPos = Math.max(0, (e.target.selectionStart || 2) - 2);
+            const next = lines.map((item, i) =>
+                i === index ? { ...item, isBullet: true, text: stripped } : item
+            );
+            pendingFocusRef.current = { index, pos: cursorPos };
+            setLines(next);
+            scheduleSave(next);
+            return;
+        }
+
+        handleAutocompleteChange(e);
+        const next = lines.map((item, i) =>
+            i === index ? { ...item, text: rawVal } : item
+        );
+        setLines(next);
+        scheduleSave(next);
     };
 
-    const onContentKeyDown = (e: React.KeyboardEvent) => {
-        handleContentKeyDown(e);
+    const handleLineKeyDown = (index: number, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (showContentDropdown && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+            handleAutocompleteKeyDown(e);
+            return;
+        }
+
+        const currentLine = lines[index];
+        if (!currentLine) return;
+        const el = e.currentTarget;
+        const start = el.selectionStart ?? 0;
+        const end = el.selectionEnd ?? 0;
+
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+
+            // Pressing Enter on an empty bullet exits bullet mode
+            if (currentLine.isBullet && currentLine.text.trim() === '') {
+                const next = lines.map((item, i) =>
+                    i === index ? { ...item, isBullet: false, text: '' } : item
+                );
+                pendingFocusRef.current = { index, pos: 0 };
+                setLines(next);
+                scheduleSave(next);
+                return;
+            }
+
+            const before = currentLine.text.slice(0, start);
+            const after = currentLine.text.slice(end);
+            const newLine: NoteLineItem = {
+                id: nextLineId(),
+                isBullet: currentLine.isBullet,
+                text: after,
+            };
+
+            const next = [
+                ...lines.slice(0, index),
+                { ...currentLine, text: before },
+                newLine,
+                ...lines.slice(index + 1),
+            ];
+
+            setFocusedIndex(index + 1);
+            pendingFocusRef.current = { index: index + 1, pos: 0 };
+            setLines(next);
+            scheduleSave(next);
+            return;
+        }
+
+        if (e.key === 'Backspace' && start === 0 && end === 0) {
+            if (currentLine.isBullet) {
+                e.preventDefault();
+                const next = lines.map((item, i) =>
+                    i === index ? { ...item, isBullet: false } : item
+                );
+                pendingFocusRef.current = { index, pos: 0 };
+                setLines(next);
+                scheduleSave(next);
+                return;
+            }
+
+            if (index > 0) {
+                e.preventDefault();
+                const prevLine = lines[index - 1];
+                const mergePos = prevLine.text.length;
+                const merged: NoteLineItem = {
+                    ...prevLine,
+                    text: prevLine.text + currentLine.text,
+                };
+                const next = [
+                    ...lines.slice(0, index - 1),
+                    merged,
+                    ...lines.slice(index + 1),
+                ];
+                setFocusedIndex(index - 1);
+                pendingFocusRef.current = { index: index - 1, pos: mergePos };
+                setLines(next);
+                scheduleSave(next);
+                return;
+            }
+        }
+
+        if (e.key === 'ArrowUp' && start === 0 && end === 0 && index > 0) {
+            e.preventDefault();
+            const prevLen = lines[index - 1].text.length;
+            setFocusedIndex(index - 1);
+            pendingFocusRef.current = { index: index - 1, pos: prevLen };
+            const prevEl = lineRefs.current[index - 1];
+            if (prevEl) {
+                prevEl.focus();
+                prevEl.setSelectionRange(prevLen, prevLen);
+            }
+            return;
+        }
+
+        if (e.key === 'ArrowDown' && start === currentLine.text.length && end === currentLine.text.length && index < lines.length - 1) {
+            e.preventDefault();
+            setFocusedIndex(index + 1);
+            pendingFocusRef.current = { index: index + 1, pos: 0 };
+            const nextEl = lineRefs.current[index + 1];
+            if (nextEl) {
+                nextEl.focus();
+                nextEl.setSelectionRange(0, 0);
+            }
+        }
     };
 
+    const handleLinePaste = (index: number, e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        const pasted = e.clipboardData.getData('text');
+        if (!pasted.includes('\n')) return;
+
+        e.preventDefault();
+        const el = e.currentTarget;
+        const start = el.selectionStart ?? 0;
+        const end = el.selectionEnd ?? 0;
+        const currentLine = lines[index];
+        if (!currentLine) return;
+
+        const before = currentLine.text.slice(0, start);
+        const after = currentLine.text.slice(end);
+        const rawPastedLines = pasted.replace(/\r\n/g, '\n').split('\n');
+
+        const firstChunk = rawPastedLines[0].startsWith('- ') ? rawPastedLines[0].slice(2) : rawPastedLines[0];
+        const firstLine: NoteLineItem = {
+            ...currentLine,
+            isBullet: currentLine.isBullet || (before === '' && rawPastedLines[0].startsWith('- ')),
+            text: before + firstChunk,
+        };
+
+        const middleLines: NoteLineItem[] = rawPastedLines.slice(1, -1).map((raw) => ({
+            id: nextLineId(),
+            isBullet: raw.startsWith('- '),
+            text: raw.startsWith('- ') ? raw.slice(2) : raw,
+        }));
+
+        const lastRaw = rawPastedLines[rawPastedLines.length - 1];
+        const lastClean = lastRaw.startsWith('- ') ? lastRaw.slice(2) : lastRaw;
+        const lastLine: NoteLineItem = {
+            id: nextLineId(),
+            isBullet: lastRaw.startsWith('- '),
+            text: lastClean + after,
+        };
+
+        const inserted = [firstLine, ...middleLines, lastLine];
+        const next = [
+            ...lines.slice(0, index),
+            ...inserted,
+            ...lines.slice(index + 1),
+        ];
+
+        const newFocusIndex = index + inserted.length - 1;
+        setFocusedIndex(newFocusIndex);
+        pendingFocusRef.current = { index: newFocusIndex, pos: lastClean.length };
+        setLines(next);
+        scheduleSave(next);
+    };
 
     const handleAddNote = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!noteInputValue.trim()) return;
 
-        const prefix = content.length > 0 && !content.endsWith('\n') ? '\n- ' : '- ';
-        const newText = content + prefix + noteInputValue.trim();
-        setContent(newText);
+        const newItem: NoteLineItem = {
+            id: nextLineId(),
+            isBullet: true,
+            text: noteInputValue.trim(),
+        };
+
+        const next =
+            lines.length === 1 && !lines[0].isBullet && lines[0].text.trim() === ''
+                ? [newItem]
+                : [...lines, newItem];
+
+        setLines(next);
         setNoteInputValue('');
-
-        // Scroll to bottom
-        setTimeout(() => {
-            if (textareaRef.current) {
-                textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-            }
-            if (overlayRef.current) {
-                overlayRef.current.scrollTop = overlayRef.current.scrollHeight;
-            }
-        }, 50);
-
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(async () => {
-            try {
-                await createOrUpdateDaily(format(date, 'yyyy-MM-dd'), newText, daily?.id);
-            } catch (err) {
-                console.error("Failed to save daily", err);
-            }
-        }, 1000);
+        scheduleSave(next);
     };
 
-    const insertFormatting = (type: 'bullet' | 'number' | 'strikethrough') => {
-        if (!textareaRef.current) return;
-
-        const start = textareaRef.current.selectionStart;
-        const end = textareaRef.current.selectionEnd;
-        const text = textareaRef.current.value;
-        const before = text.substring(0, start);
-        const after = text.substring(end);
-        const selected = text.substring(start, end);
-
-        let newText;
-        let newSelectionStart, newSelectionEnd;
-
-        if (type === 'strikethrough') {
-            const STRIKE_CHAR = '\u0336';
-            const isStruck = selected.includes(STRIKE_CHAR);
-
-            if (isStruck) {
-                // Remove all strike characters from the selection
-                const unstruck = selected.split(STRIKE_CHAR).join('');
-                newText = before + unstruck + after;
-                newSelectionStart = start;
-                newSelectionEnd = start + unstruck.length;
-            } else {
-                // Apply strike character after every character
-                const struck = selected.split('').map(char => char + STRIKE_CHAR).join('');
-                const insertText = struck.length > 0 ? struck : STRIKE_CHAR + STRIKE_CHAR; // placeholder if empty
-                newText = before + insertText + after;
-                newSelectionStart = start;
-                newSelectionEnd = start + insertText.length;
-            }
-        } else {
-            let visualPrefix = '';
-            if (type === 'bullet') visualPrefix = '- ';
-            if (type === 'number') visualPrefix = '1. ';
-
-            // If not at start of line, add newline
-            const isStartOfLine = start === 0 || text[start - 1] === '\n';
-            const prefix = isStartOfLine ? visualPrefix : `\n${visualPrefix}`;
-
-            newText = before + prefix + selected + after;
-            newSelectionStart = start + prefix.length;
-            newSelectionEnd = end + prefix.length;
+    const focusLastLineFromCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        const lastIndex = lines.length - 1;
+        const lastEl = lineRefs.current[lastIndex];
+        if (lastEl) {
+            setFocusedIndex(lastIndex);
+            lastEl.focus();
+            const len = lastEl.value.length;
+            lastEl.setSelectionRange(len, len);
         }
-
-        setContent(newText);
-
-        // Focus back and set cursor/selection
-        setTimeout(() => {
-            if (textareaRef.current) {
-                textareaRef.current.focus();
-                textareaRef.current.setSelectionRange(newSelectionStart, newSelectionEnd);
-            }
-        }, 0);
-
-        // Trigger save
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(async () => {
-            await createOrUpdateDaily(format(date, 'yyyy-MM-dd'), newText, daily?.id);
-        }, 1000);
     };
 
     const formattedDate = format(date, 'EEEE, MMMM do, yyyy');
     const prevDay = format(subDays(date, 1), 'yyyy-MM-dd');
     const nextDay = format(addDays(date, 1), 'yyyy-MM-dd');
-
-    // 6th Word Color Logic
-    // 6th Word Color Logic
-    const techColors = [
-        'text-cyan-600 dark:text-cyan-400',
-        'text-green-600 dark:text-green-400',
-        'text-purple-600 dark:text-purple-400',
-        'text-yellow-600 dark:text-yellow-400',
-        'text-pink-600 dark:text-pink-400',
-        'text-blue-600 dark:text-blue-400',
-        'text-red-600 dark:text-red-400',
-        'text-orange-600 dark:text-orange-400',
-        'text-indigo-600 dark:text-indigo-400',
-        'text-teal-600 dark:text-teal-400'
-    ];
-
-    let wordCount = 0;
-    const overlayContent = content.split(/(\s+)/).map((part, index) => {
-        // Simple logic: if it's not purely whitespace, count it as a word
-        if (part.trim().length > 0) {
-            wordCount++;
-            if (wordCount % 6 === 0) {
-                // Determine color based on word hash to keep it stable but random-looking
-                let hash = 0;
-                for (let i = 0; i < part.length; i++) {
-                    hash = part.charCodeAt(i) + ((hash << 5) - hash);
-                }
-                const colorIndex = Math.abs(hash) % techColors.length;
-                const colorClass = techColors[colorIndex];
-                return <span key={index} className={colorClass}>{part}</span>;
-            }
-        }
-        return <span key={index}>{part}</span>;
-    });
-
-    const handleScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
-        if (overlayRef.current) {
-            overlayRef.current.scrollTop = e.currentTarget.scrollTop;
-            overlayRef.current.scrollLeft = e.currentTarget.scrollLeft;
-        }
-    };
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
 
     return (
-        <div className="flex flex-col h-full bg-white dark:bg-neutral-900 md:rounded-xl md:shadow-sm border-t md:border border-neutral-200 dark:border-neutral-800 overflow-hidden">
-            {/* Tabs */}
-            <div className="hidden md:flex p-1 md:p-1.5 m-2 md:m-3 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg shrink-0 gap-1">
+        <div className="flex flex-col h-full rounded-[22px] tactile-panel p-3 sm:p-4 overflow-hidden">
+            {/* Segmented Control Tabs: Daily | Topics */}
+            <div className="flex p-[3px] mb-3 bg-[var(--shell-track)] rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] shrink-0">
                 <button
-                    onClick={() => setActiveTab('daily')}
+                    type="button"
+                    onClick={() => {
+                        setInitialTopicFilter(null);
+                        setActiveTab('daily');
+                    }}
                     className={cn(
-                        "flex-1 py-2 md:py-1.5 text-sm md:text-xs font-semibold text-center transition-all rounded-md touch-manipulation",
-                        activeTab === 'daily' 
-                            ? "text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 shadow-sm" 
-                            : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
+                        "flex-1 py-1.5 text-[12px] text-center transition-all rounded-full touch-manipulation cursor-pointer",
+                        activeTab === 'daily'
+                            ? "text-[#141416] dark:text-white bg-white dark:bg-[#35353d] font-semibold shadow-[0_1px_4px_rgba(0,0,0,0.09)]"
+                            : "text-[#3f3f46] hover:text-[#141416] dark:text-neutral-400 dark:hover:text-neutral-200 font-medium"
                     )}
                 >
                     Daily
                 </button>
                 <button
+                    type="button"
                     onClick={() => setActiveTab('hashtags')}
                     className={cn(
-                        "flex-1 py-2 md:py-1.5 text-sm md:text-xs font-semibold text-center transition-all rounded-md touch-manipulation",
-                        activeTab === 'hashtags' 
-                            ? "text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 shadow-sm" 
-                            : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
+                        "flex-1 py-1.5 text-[12px] text-center transition-all rounded-full touch-manipulation cursor-pointer",
+                        activeTab === 'hashtags'
+                            ? "text-[#141416] dark:text-white bg-white dark:bg-[#35353d] font-semibold shadow-[0_1px_4px_rgba(0,0,0,0.09)]"
+                            : "text-[#3f3f46] hover:text-[#141416] dark:text-neutral-400 dark:hover:text-neutral-200 font-medium"
                     )}
                 >
                     Topics
@@ -247,132 +458,251 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
 
             {activeTab === 'daily' ? (
                 <>
-                    {/* Header / Toolbar */}
-                    <div className="hidden md:flex items-center justify-between px-3 md:px-4 py-2 md:py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50 gap-2 shrink-0">
-                <div className="flex items-center gap-2 md:gap-4 shrink min-w-0">
-                    <div className="flex items-center shrink-0 bg-white dark:bg-neutral-800 rounded-lg p-0.5 border border-neutral-200 dark:border-neutral-700 shadow-sm">
-                        <Link href={`/?date=${prevDay}`} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-md text-neutral-500 transition-colors">
-                            <ChevronLeft size={16} />
-                        </Link>
-                        {isToday(date) && (
-                            <Link href={`/?date=${format(new Date(), 'yyyy-MM-dd')}`} className="px-3 py-1 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-md transition-colors border-x border-transparent hover:border-neutral-200 dark:hover:border-neutral-700">
+                    {/* Toolbar Row */}
+                    <div className="hidden md:flex items-center justify-between gap-3 mb-3.5 px-0.5 shrink-0 flex-wrap">
+                        {/* Left: < Today > pill + Date trigger */}
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center shrink-0 tactile-pill rounded-full px-1.5 py-1 gap-0.5">
+                                <Link
+                                    href={`/?date=${prevDay}`}
+                                    className="w-6 h-6 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 rounded-full text-neutral-700 dark:text-neutral-300 transition-colors"
+                                    aria-label="Previous day"
+                                >
+                                    <ChevronLeft size={14} strokeWidth={2} />
+                                </Link>
+                                <Link
+                                    href={`/?date=${todayStr}`}
+                                    className={cn(
+                                        "px-2.5 py-0.5 text-[11px] font-medium rounded-full transition-colors",
+                                        isToday(date)
+                                            ? "text-neutral-900 dark:text-white"
+                                            : "text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/10"
+                                    )}
+                                >
+                                    Today
+                                </Link>
+                                <Link
+                                    href={`/?date=${nextDay}`}
+                                    className="w-6 h-6 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 rounded-full text-neutral-700 dark:text-neutral-300 transition-colors"
+                                    aria-label="Next day"
+                                >
+                                    <ChevronRight size={14} strokeWidth={2} />
+                                </Link>
+                            </div>
+
+                            <div className="relative flex items-center min-w-0" ref={calendarRef}>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCalendar(!showCalendar)}
+                                    className="text-[12px] font-medium text-[#18181b] dark:text-neutral-100 flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 px-2.5 py-1.5 rounded-full transition-colors min-w-0 cursor-pointer"
+                                >
+                                    <CalendarIcon size={14} strokeWidth={1.8} className="text-neutral-700 dark:text-neutral-300 shrink-0" />
+                                    <span className="truncate">{formattedDate}</span>
+                                </button>
+
+                                {showCalendar && (
+                                    <div className="absolute top-full left-0 mt-2 z-50">
+                                        <MiniCalendar selectedDate={date} onClose={() => setShowCalendar(false)} />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Right: Hashtag Pills + Tag Selector */}
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            {displayTags.length > 0 && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    {displayTags.slice(0, -1).map((tagName) => (
+                                        <button
+                                            key={tagName}
+                                            type="button"
+                                            onClick={() => {
+                                                setInitialTopicFilter(tagName);
+                                                setActiveTab('hashtags');
+                                            }}
+                                            className={cn(
+                                                "px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform hover:scale-[1.03] cursor-pointer",
+                                                getTagPillClass(tagName)
+                                            )}
+                                            title={`View #${tagName} in Topics`}
+                                        >
+                                            #{tagName}
+                                        </button>
+                                    ))}
+                                    <div className="flex items-center gap-1.5 tactile-pill rounded-full p-0.5 pr-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const last = displayTags[displayTags.length - 1];
+                                                setInitialTopicFilter(last);
+                                                setActiveTab('hashtags');
+                                            }}
+                                            className={cn(
+                                                "px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border transition-transform hover:scale-[1.03] cursor-pointer",
+                                                getTagPillClass(displayTags[displayTags.length - 1])
+                                            )}
+                                            title={`View #${displayTags[displayTags.length - 1]} in Topics`}
+                                        >
+                                            #{displayTags[displayTags.length - 1]}
+                                        </button>
+                                        {daily?.id ? (
+                                            <TagSelector
+                                                dailyId={daily.id}
+                                                assignedTags={daily.tags || []}
+                                                hideAssignedPills
+                                                triggerClassName="text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white p-0.5 flex items-center"
+                                            />
+                                        ) : (
+                                            <span className="text-neutral-400 p-0.5 flex items-center" title="Start typing to enable tags">
+                                                <TagIcon size={13} />
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
+                            {displayTags.length === 0 && (
+                                <div className="flex items-center tactile-pill rounded-full px-2 py-1">
+                                    {daily?.id ? (
+                                        <TagSelector
+                                            dailyId={daily.id}
+                                            assignedTags={daily.tags || []}
+                                            hideAssignedPills
+                                            triggerClassName="text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white p-0.5 flex items-center"
+                                        />
+                                    ) : (
+                                        <span className="text-neutral-400 p-0.5 flex items-center" title="Start typing to enable tags">
+                                            <TagIcon size={13} />
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Mobile Date Header */}
+                    <div className="flex md:hidden items-center justify-between gap-2 mb-3 shrink-0">
+                        <div className="flex items-center tactile-pill rounded-full px-1 py-0.5 gap-0.5">
+                            <Link href={`/?date=${prevDay}`} className="p-1.5 rounded-full text-neutral-700 dark:text-neutral-300">
+                                <ChevronLeft size={14} />
+                            </Link>
+                            <Link href={`/?date=${todayStr}`} className="px-2 text-[11px] font-medium text-neutral-800 dark:text-neutral-200">
                                 Today
                             </Link>
-                        )}
-                        <Link href={`/?date=${nextDay}`} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-md text-neutral-500 transition-colors">
-                            <ChevronRight size={16} />
-                        </Link>
-                    </div>
-                    <div className="relative flex items-center shrink min-w-0" ref={calendarRef}>
-                        <button
-                            onClick={() => setShowCalendar(!showCalendar)}
-                            className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1 md:gap-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 p-1.5 -ml-1.5 rounded-md transition-colors min-w-0"
-                        >
-                            <CalendarIcon size={14} className="text-neutral-400 shrink-0" />
-                            <span className="truncate">{formattedDate}</span>
-                        </button>
-
-                        {showCalendar && (
-                            <div className="absolute top-full left-0 mt-1 z-50">
-                                <MiniCalendar selectedDate={date} onClose={() => setShowCalendar(false)} />
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-1 bg-white dark:bg-neutral-800 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-sm">
-                    <button onClick={() => insertFormatting('bullet')} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded text-neutral-500" title="Bullet List">
-                        <List size={14} />
-                    </button>
-                    <button onClick={() => insertFormatting('number')} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded text-neutral-500" title="Numbered List">
-                        <ListOrdered size={14} />
-                    </button>
-                    <button onClick={() => insertFormatting('strikethrough')} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded text-neutral-500" title="Strikethrough">
-                        <Strikethrough size={14} />
-                    </button>
-                    <div className="w-px h-4 bg-neutral-200 dark:bg-neutral-700 mx-1"></div>
-                    {daily?.id && <TagSelector dailyId={daily.id} assignedTags={daily.tags || []} />}
-                </div>
-            </div>
-
-            <div className="flex-1 flex flex-col relative overflow-hidden bg-neutral-50/20 min-h-0">
-                <div className="hidden md:block flex-1 relative overflow-hidden min-h-0">
-                    {/* Overlay for coloring */}
-                    <div
-                        id="editor-overlay"
-                        ref={overlayRef}
-                        className="absolute inset-0 w-full h-full p-4 md:p-6 pb-32 md:pb-12 whitespace-pre-wrap break-words font-mono text-base md:text-[12px] leading-relaxed text-neutral-700 dark:text-neutral-300 pointer-events-none overflow-y-auto"
-                        aria-hidden="true"
-                    >
-                        {overlayContent}
-                        {content.endsWith('\n') ? <br /> : null}
-                    </div>
-
-                    {/* Actual Editor */}
-                    <textarea
-                        ref={textareaRef}
-                        value={content}
-                        onChange={handleContentChange}
-                        onKeyDown={onContentKeyDown}
-                        onSelect={handleContentSelect}
-                        onScroll={handleScroll}
-                        placeholder="Start typing..."
-                        className="absolute inset-0 w-full h-full p-4 md:p-6 pb-32 md:pb-12 whitespace-pre-wrap break-words bg-transparent text-base md:text-[12px] leading-relaxed font-mono text-neutral-700 dark:text-neutral-300 placeholder:text-neutral-300 dark:placeholder:text-neutral-700 resize-none focus:outline-none z-10 overflow-y-auto"
-                        style={{ color: 'transparent', caretColor: 'var(--foreground)' }}
-                    />
-                    <HashtagDropdown
-                        isOpen={showContentDropdown}
-                        tags={contentFilteredTags}
-                        selectedIndex={contentSelectedIndex}
-                        onSelect={(tag) => {
-                            selectContentTag(tag);
-                            setTimeout(async () => {
-                                // Implicit save trigger via state update effectively
-                            }, 100);
-                        }}
-                    />
-                </div>
-
-                {/* Quick Add Note Section */}
-                <div className="md:hidden border-t border-neutral-200 dark:border-neutral-800 p-2 md:p-3 bg-white dark:bg-neutral-900 shrink-0 shadow-[0_-4px_6px_-1px_rgb(0,0,0,0.05)] dark:shadow-[0_-4px_6px_-1px_rgb(0,0,0,0.2)] relative z-20">
-                    <form onSubmit={handleAddNote} className="flex gap-2">
-                        <input
-                            type="text"
-                            placeholder="Type a quick note and hit Enter..."
-                            value={noteInputValue}
-                            onChange={(e) => setNoteInputValue(e.target.value)}
-                            className="flex-1 input text-sm py-2 px-3 border-neutral-200 dark:border-neutral-800 bg-neutral-50 focus:bg-white dark:bg-neutral-800/50 dark:focus:bg-neutral-800"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!noteInputValue.trim()}
-                            className="btn btn-primary px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            Add
-                        </button>
-                    </form>
-                </div>
-
-                {/* Mobile Preview of Notes (only visible on mobile, pulls text from editor) */}
-                <div className="md:hidden flex-1 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 p-4 overflow-y-auto">
-                    <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-widest mb-3">Today's Notes</h3>
-                    {content.trim() ? (
-                        <div className="space-y-2">
-                            {content.split('\n').filter(line => line.trim().length > 0).reverse().map((line, i) => (
-                                <div key={i} className="text-sm text-neutral-700 dark:text-neutral-300 bg-white dark:bg-neutral-900 p-3 rounded-lg shadow-sm border border-neutral-100 dark:border-neutral-800">
-                                    {line.replace(/^-\s*/, '')}
-                                </div>
-                            ))}
+                            <Link href={`/?date=${nextDay}`} className="p-1.5 rounded-full text-neutral-700 dark:text-neutral-300">
+                                <ChevronRight size={14} />
+                            </Link>
                         </div>
-                    ) : (
-                        <div className="text-sm text-neutral-400 italic text-center py-4">No notes yet today.</div>
-                    )}
-                </div>
-            </div>
-            </>
+                        <span className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300 truncate">
+                            {format(date, 'EEE, MMM d, yyyy')}
+                        </span>
+                    </div>
+
+                    {/* Signature Yellow Note Canvas with Paragraph-Aligned Hanging Circle Bullets */}
+                    <div className="flex-1 flex flex-col relative overflow-hidden min-h-0">
+                        <div
+                            onClick={focusLastLineFromCanvasClick}
+                            className="hidden md:block flex-1 relative overflow-y-auto min-h-0 rounded-[20px] bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] shadow-[0_2px_10px_rgba(0,0,0,0.04)] py-6 pb-20 cursor-text"
+                        >
+                            <div className="space-y-1">
+                                {lines.map((line, index) => (
+                                    <div
+                                        key={line.id}
+                                        className="relative pl-12 pr-7 md:pl-14 md:pr-9 py-[2px]"
+                                    >
+                                        {line.isBullet && (
+                                            <span
+                                                aria-hidden="true"
+                                                className="absolute left-[26px] md:left-[32px] top-[9px] w-[5.5px] h-[5.5px] rounded-full border-[1.3px] border-[#181816]/85 pointer-events-none"
+                                            />
+                                        )}
+                                        <AutoResizeTextarea
+                                            value={line.text}
+                                            textareaRef={(el) => {
+                                                lineRefs.current[index] = el;
+                                            }}
+                                            placeholder={
+                                                index === 0 && lines.length === 1 && !line.isBullet
+                                                    ? "type '- ' to start a note... #topic"
+                                                    : undefined
+                                            }
+                                            onChange={(e) => handleLineChange(index, e)}
+                                            onKeyDown={(e) => handleLineKeyDown(index, e)}
+                                            onFocus={() => setFocusedIndex(index)}
+                                            onSelect={(e) => handleAutocompleteSelect(e)}
+                                            onPaste={(e) => handleLinePaste(index, e)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+
+                            <HashtagDropdown
+                                isOpen={showContentDropdown}
+                                tags={contentFilteredTags}
+                                selectedIndex={contentSelectedIndex}
+                                onSelect={(tag) => {
+                                    selectContentTag(tag);
+                                }}
+                            />
+                        </div>
+
+                        {/* Mobile Quick Add Note */}
+                        <div className="md:hidden rounded-[18px] bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] p-3 shrink-0 mb-3 shadow-sm">
+                            <form onSubmit={handleAddNote} className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Type a quick note and hit Enter..."
+                                    value={noteInputValue}
+                                    onChange={(e) => setNoteInputValue(e.target.value)}
+                                    className="font-typewriter flex-1 bg-white/80 text-neutral-900 placeholder:text-neutral-500 rounded-full px-3.5 py-2 text-[11px] focus:outline-none border border-black/10"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={!noteInputValue.trim()}
+                                    className="px-4 py-2 rounded-full bg-neutral-900 text-white text-[11px] font-semibold disabled:opacity-40 cursor-pointer"
+                                >
+                                    Add
+                                </button>
+                            </form>
+                        </div>
+
+                        {/* Mobile Notes Preview */}
+                        <div className="md:hidden flex-1 rounded-[18px] bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] p-4 overflow-y-auto">
+                            <h3 className="text-[9.5px] font-bold text-black/55 uppercase tracking-widest mb-3">
+                                Today&apos;s Notes
+                            </h3>
+                            {lines.some((l) => l.text.trim().length > 0) ? (
+                                <div className="space-y-2">
+                                    {[...lines]
+                                        .filter((l) => l.text.trim().length > 0)
+                                        .reverse()
+                                        .map((line) => (
+                                            <div
+                                                key={line.id}
+                                                className={cn(
+                                                    "font-typewriter text-[11px] leading-relaxed text-[#181816] bg-white/45 py-2.5 pr-3 rounded-xl border border-black/[0.06] relative",
+                                                    line.isBullet ? "pl-7" : "pl-3.5"
+                                                )}
+                                            >
+                                                {line.isBullet && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="absolute left-3 top-[16px] w-[5px] h-[5px] rounded-full border-[1.25px] border-[#181816]/85"
+                                                    />
+                                                )}
+                                                {line.text}
+                                            </div>
+                                        ))}
+                                </div>
+                            ) : (
+                                <div className="font-typewriter text-[11px] text-black/45 italic text-center py-6">No notes yet today.</div>
+                            )}
+                        </div>
+                    </div>
+                </>
             ) : (
-                <div className="flex-1 overflow-hidden p-0 border-0 h-full">
-                    <HashtagManager tags={allTags || []} />
+                <div className="flex-1 overflow-hidden min-h-0">
+                    <HashtagManager tags={allTags || []} initialSelectedTag={initialTopicFilter} />
                 </div>
             )}
         </div>

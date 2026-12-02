@@ -2,43 +2,59 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { ThoughtItem, addThought, updateThought, deleteThought } from '@/actions/thoughts';
-import { Plus, Trash2, Edit2, X, Check } from 'lucide-react';
+import { Plus, Trash2, Edit2, X, Check, MessageCircle } from 'lucide-react';
 import Masonry from 'react-masonry-css';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 function adjustHeight(el: HTMLTextAreaElement) {
     el.style.height = 'auto';
     el.style.height = el.scrollHeight + 'px';
 }
 
-const bgColors = [
-    'border-l-pink-400 bg-pink-50',
-    'border-l-green-400 bg-green-50',
-    'border-l-yellow-400 bg-yellow-50/70',
-    'border-l-purple-400 bg-purple-50',
-    'border-l-blue-400 bg-blue-50',
-    'border-l-orange-400 bg-orange-50',
-    'border-l-cyan-400 bg-cyan-50',
-    'border-l-rose-400 bg-rose-50',
-    'border-l-amber-400 bg-amber-50',
-    'border-l-indigo-400 bg-indigo-50',
-    'border-l-teal-400 bg-teal-50',
-    'border-l-lime-400 bg-lime-50'
+const thoughtPalettes = [
+    {
+        card: 'bg-[#f4fe4c] border-[#e4ee38] text-[#181816] dark:bg-[#2a2b1c] dark:border-[#494c22] dark:text-[#f2f78e]',
+        dot: 'bg-neutral-900 dark:bg-[#f4fe4c]',
+        meta: 'text-black/55 dark:text-neutral-400',
+    },
+    {
+        card: 'bg-[#dceeff] border-[#c4dffb] text-[#10253f] dark:bg-[#1b2736] dark:border-[#293d56] dark:text-[#cbe3ff]',
+        dot: 'bg-sky-600 dark:bg-sky-400',
+        meta: 'text-sky-950/55 dark:text-sky-200/60',
+    },
+    {
+        card: 'bg-[#edd8ff] border-[#dbbafa] text-[#2b1045] dark:bg-[#2a1f36] dark:border-[#433057] dark:text-[#e6c9ff]',
+        dot: 'bg-purple-600 dark:bg-purple-400',
+        meta: 'text-purple-950/55 dark:text-purple-200/60',
+    },
+    {
+        card: 'bg-[#d8f8e6] border-[#bcecd2] text-[#0c311f] dark:bg-[#1a2f24] dark:border-[#284a38] dark:text-[#bcf5d5]',
+        dot: 'bg-emerald-600 dark:bg-emerald-400',
+        meta: 'text-emerald-950/55 dark:text-emerald-200/60',
+    },
+    {
+        card: 'bg-[#ffe4d4] border-[#f6ceb6] text-[#3d1706] dark:bg-[#33221a] dark:border-[#503428] dark:text-[#ffd2b8]',
+        dot: 'bg-orange-600 dark:bg-orange-400',
+        meta: 'text-orange-950/55 dark:text-orange-200/60',
+    },
+    {
+        card: 'bg-[#ffe0eb] border-[#f6c5d8] text-[#400d21] dark:bg-[#331b26] dark:border-[#502a3c] dark:text-[#ffc9dc]',
+        dot: 'bg-rose-600 dark:bg-rose-400',
+        meta: 'text-rose-950/55 dark:text-rose-200/60',
+    },
 ];
 
-function getColorClass(id: string) {
+function getThoughtPalette(id: string) {
     if (id.startsWith('temp-')) {
-        // For new items, pick a truly random color from the list
-        const randomIndex = Math.floor(Math.random() * bgColors.length);
-        return bgColors[randomIndex];
+        return thoughtPalettes[0];
     }
-    // For existing items, use a better hash to distribute colors
     let hash = 0;
     for (let i = 0; i < id.length; i++) {
         hash = id.charCodeAt(i) + ((hash << 5) - hash);
-        hash = hash & hash; // Convert to 32bit integer
+        hash = hash & hash;
     }
-    return bgColors[Math.abs(hash) % bgColors.length];
+    return thoughtPalettes[Math.abs(hash) % thoughtPalettes.length];
 }
 
 export default function ThoughtsClient({ initialThoughts }: { initialThoughts: ThoughtItem[] }) {
@@ -92,7 +108,6 @@ export default function ThoughtsClient({ initialThoughts }: { initialThoughts: T
             await addThought(newThought.content);
         } catch (error) {
             console.error(error);
-            // Revert on error could be implemented here
         }
     };
 
@@ -128,61 +143,90 @@ export default function ThoughtsClient({ initialThoughts }: { initialThoughts: T
     };
 
     return (
-        <div className="h-full flex flex-col p-4 md:p-6 overflow-hidden">
-            <div className="flex items-center justify-end mb-4 md:mb-6 shrink-0">
-                <button 
+        <div className="h-full flex flex-col overflow-hidden pb-16 md:pb-0">
+            {/* Toolbar */}
+            <div className="flex items-center justify-between mb-3 md:mb-4 shrink-0 px-0.5">
+                <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-full tactile-pill flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                        <MessageCircle size={14} />
+                    </span>
+                    <h1 className="text-[12.5px] font-semibold text-neutral-900 dark:text-neutral-100">
+                        Thoughts
+                    </h1>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
+                        {thoughts.length}
+                    </span>
+                </div>
+
+                <button
+                    type="button"
                     onClick={() => setIsAdding(true)}
-                    className="btn btn-primary flex items-center gap-2"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black text-[11px] font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                 >
-                    <Plus size={16} /> <span className="hidden sm:inline">Add Thought</span>
+                    <Plus size={14} strokeWidth={2.4} />
+                    <span>Add Thought</span>
                 </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto w-full pb-24">
+            {/* Canvas Tray */}
+            <div className="flex-1 min-h-0 rounded-[22px] tactile-panel p-4 overflow-y-auto">
                 <Masonry
                     breakpointCols={breakpointColumnsObj}
-                    className="flex w-auto -ml-4"
-                    columnClassName="pl-4 bg-clip-padding"
+                    className="flex w-auto -ml-3.5"
+                    columnClassName="pl-3.5 bg-clip-padding"
                 >
                     {isAdding && (
-                        <div className="relative rounded-xl border-2 border-dashed border-neutral-300 bg-white dark:bg-neutral-900 p-2.5 flex flex-col gap-2 mb-4 font-mono shadow-sm">
-                            <div className="flex-1 flex flex-col justify-center rounded-lg border-l-4 p-3 gap-1 relative border-l-neutral-400 bg-neutral-50 dark:bg-neutral-800">
-                                <textarea
-                                    ref={newTextareaRef}
-                                    value={newThoughtStr}
-                                    onChange={(e) => {
-                                        setNewThoughtStr(e.target.value);
-                                        adjustHeight(e.target);
-                                    }}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                            e.preventDefault();
-                                            handleAdd();
-                                        }
-                                        if (e.key === 'Escape') {
-                                            setIsAdding(false);
-                                            setNewThoughtStr('');
-                                        }
-                                    }}
-                                    placeholder="What's on your mind?"
-                                    className="w-full bg-transparent border-none focus:ring-0 resize-none text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 !outline-none font-bold text-xs leading-tight tracking-tight p-0"
-                                    rows={2}
-                                />
-                                <div className="flex justify-end gap-2 mt-2">
-                                    <button className="p-1.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors bg-white/50 rounded-md" onClick={() => setIsAdding(false)}>
-                                        <X size={14} />
-                                    </button>
-                                    <button className="p-1.5 text-blue-600 hover:text-blue-700 transition-colors bg-white/50 rounded-md" onClick={handleAdd}>
-                                        <Check size={14} />
-                                    </button>
-                                </div>
+                        <div className="rounded-[20px] bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] p-4 mb-3.5 font-typewriter shadow-sm text-[var(--note-yellow-ink)]">
+                            <textarea
+                                ref={newTextareaRef}
+                                value={newThoughtStr}
+                                onChange={(e) => {
+                                    setNewThoughtStr(e.target.value);
+                                    adjustHeight(e.target);
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleAdd();
+                                    }
+                                    if (e.key === 'Escape') {
+                                        setIsAdding(false);
+                                        setNewThoughtStr('');
+                                    }
+                                }}
+                                placeholder="What's on your mind?"
+                                className="w-full bg-transparent border-none focus:ring-0 resize-none text-[#181816] placeholder:text-black/40 !outline-none font-normal text-[11px] leading-relaxed p-0"
+                                rows={3}
+                            />
+                            <div className="flex justify-end gap-1.5 mt-3">
+                                <button
+                                    type="button"
+                                    className="w-7 h-7 rounded-full bg-black/10 hover:bg-black/15 text-black flex items-center justify-center transition-colors cursor-pointer"
+                                    onClick={() => setIsAdding(false)}
+                                >
+                                    <X size={13} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="w-7 h-7 rounded-full bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
+                                    onClick={handleAdd}
+                                >
+                                    <Check size={13} />
+                                </button>
                             </div>
                         </div>
                     )}
 
-                    {thoughts.map(thought => (
-                        <div key={thought.id} className="relative rounded-xl border-2 border-dashed border-neutral-300 bg-white dark:bg-neutral-900 p-2.5 flex flex-col gap-2 group transition-all font-mono shadow-sm hover:shadow-md mb-4">
-                            <div className={`flex-1 flex flex-col justify-center rounded-lg border-l-4 p-3 gap-1 relative ${getColorClass(thought.id)} dark:!bg-neutral-800 dark:border-l-neutral-600`}>
+                    {thoughts.map(thought => {
+                        const palette = getThoughtPalette(thought.id);
+                        return (
+                            <div
+                                key={thought.id}
+                                className={cn(
+                                    "relative rounded-[20px] border p-3.5 flex flex-col gap-2 group transition-all font-sans shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md mb-3.5",
+                                    palette.card
+                                )}
+                            >
                                 {editingId === thought.id ? (
                                     <>
                                         <textarea
@@ -201,22 +245,30 @@ export default function ThoughtsClient({ initialThoughts }: { initialThoughts: T
                                                     setEditingId(null);
                                                 }
                                             }}
-                                            className="w-full bg-transparent border-none focus:ring-0 resize-none text-neutral-800 dark:text-neutral-100 !outline-none font-bold text-xs leading-tight tracking-tight p-0"
+                                            className="w-full bg-transparent border-none focus:ring-0 resize-none text-inherit !outline-none font-normal text-[11px] leading-relaxed p-0 font-typewriter"
                                             rows={2}
                                         />
-                                        <div className="flex justify-end gap-2 mt-2">
-                                            <button className="p-1.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors bg-white/50 rounded-md" onClick={() => setEditingId(null)}>
-                                                <X size={14} />
+                                        <div className="flex justify-end gap-1.5 mt-2">
+                                            <button
+                                                type="button"
+                                                className="w-7 h-7 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center cursor-pointer"
+                                                onClick={() => setEditingId(null)}
+                                            >
+                                                <X size={13} />
                                             </button>
-                                            <button className="p-1.5 text-blue-600 hover:text-blue-700 transition-colors bg-white/50 rounded-md" onClick={() => handleUpdate(thought.id)}>
-                                                <Check size={14} />
+                                            <button
+                                                type="button"
+                                                className="w-7 h-7 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-black flex items-center justify-center cursor-pointer"
+                                                onClick={() => handleUpdate(thought.id)}
+                                            >
+                                                <Check size={13} />
                                             </button>
                                         </div>
                                     </>
                                 ) : (
                                     <>
-                                        <div 
-                                            className="text-neutral-900 dark:text-neutral-100 whitespace-pre-wrap cursor-pointer font-bold text-xs leading-tight tracking-tight mb-2"
+                                        <div
+                                            className="whitespace-pre-wrap cursor-pointer font-normal text-[11px] leading-relaxed pr-10 font-typewriter"
                                             onClick={() => {
                                                 setEditingId(thought.id);
                                                 setEditStr(thought.content);
@@ -224,32 +276,49 @@ export default function ThoughtsClient({ initialThoughts }: { initialThoughts: T
                                         >
                                             {thought.content}
                                         </div>
-                                        <div className="text-[10px] text-neutral-400 font-medium">
-                                            {format(new Date(thought.created_at), 'MMM d, h:mm a')}
+
+                                        <div className="flex items-center justify-between mt-1 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+                                            <div className="flex items-center gap-1.5">
+                                                <span className={cn("w-1.5 h-1.5 rounded-full", palette.dot)} />
+                                                <span className={cn("text-[10px] font-medium", palette.meta)}>
+                                                    {format(new Date(thought.created_at), 'MMM d, h:mm a')}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 bg-white/80 dark:bg-neutral-800/80 backdrop-blur-sm p-1 rounded-lg">
-                                            <button 
+
+                                        <div className="absolute top-2.5 right-2.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex gap-1 bg-white/70 dark:bg-black/30 backdrop-blur-sm p-1 rounded-full">
+                                            <button
+                                                type="button"
                                                 onClick={() => {
                                                     setEditingId(thought.id);
                                                     setEditStr(thought.content);
                                                 }}
-                                                className="p-1 text-neutral-400 hover:text-blue-600 transition-colors rounded hover:bg-white/50"
+                                                className="p-1 text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white rounded-full transition-colors cursor-pointer"
+                                                aria-label="Edit thought"
                                             >
-                                                <Edit2 size={12} />
+                                                <Edit2 size={11} />
                                             </button>
-                                            <button 
+                                            <button
+                                                type="button"
                                                 onClick={() => handleDelete(thought.id)}
-                                                className="p-1 text-red-400 hover:text-white hover:bg-red-500 rounded transition-colors"
+                                                className="p-1 text-neutral-600 dark:text-neutral-300 hover:text-red-600 rounded-full transition-colors cursor-pointer"
+                                                aria-label="Delete thought"
                                             >
-                                                <Trash2 size={12} />
+                                                <Trash2 size={11} />
                                             </button>
                                         </div>
                                     </>
                                 )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </Masonry>
+
+                {thoughts.length === 0 && !isAdding && (
+                    <div className="text-center text-neutral-400 py-16 text-xs font-mono">
+                        No thoughts captured yet. Click &quot;Add Thought&quot; above.
+                    </div>
+                )}
             </div>
         </div>
     );

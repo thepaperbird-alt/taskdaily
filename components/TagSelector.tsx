@@ -4,16 +4,15 @@ import { useState, useRef, useEffect } from 'react';
 import { Tag as TagIcon, X, Plus, Check } from 'lucide-react';
 import { Tag } from '@/lib/types';
 import { createTag, assignTagToTask, removeTagFromTask } from '@/actions/tags';
-import { cn, stringToColor, stringToBgColor } from '@/lib/utils';
+import { cn, getTagPillClass } from '@/lib/utils';
 import { getTags } from '@/actions/tags';
-
-// ... imports remain same ...
 
 export default function TagSelector({
     taskId,
     dailyId,
     assignedTags = [],
     hideTagsInText,
+    hideAssignedPills = false,
     onTagChange,
     triggerClassName
 }: {
@@ -21,6 +20,7 @@ export default function TagSelector({
     dailyId?: string;
     assignedTags: Tag[];
     hideTagsInText?: string;
+    hideAssignedPills?: boolean;
     onTagChange?: (tags: Tag[]) => void;
     triggerClassName?: string;
 }) {
@@ -30,7 +30,6 @@ export default function TagSelector({
     const [loading, setLoading] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
-    // ... useEffect remains same ...
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -74,7 +73,6 @@ export default function TagSelector({
     const handleSelectTag = async (tag: Tag) => {
         const isAssigned = assignedTags.some(t => t.id === tag.id);
 
-        // Optimistic update
         const newTags = isAssigned
             ? assignedTags.filter(t => t.id !== tag.id)
             : [...assignedTags, tag];
@@ -86,7 +84,6 @@ export default function TagSelector({
                 if (isAssigned) await removeTagFromTask(taskId, tag.id);
                 else await assignTagToTask(taskId, tag.id);
             }
-            // Similar logic for dailyId if needed
         } catch (e) {
             console.error(e);
         }
@@ -98,84 +95,90 @@ export default function TagSelector({
 
     return (
         <div className="relative" ref={dropdownRef}>
-            {/* Render Assigned Tags */}
             <div className="flex flex-wrap gap-1 items-center">
-                {assignedTags
+                {!hideAssignedPills && assignedTags
                     .filter(tag => !hideTagsInText || !hideTagsInText.toLowerCase().includes(`#${tag.name.toLowerCase()}`))
                     .map(tag => (
                         <div
                             key={tag.id}
-                            className="text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-1 border border-transparent"
-                            style={{
-                                backgroundColor: stringToBgColor(tag.name),
-                                color: stringToColor(tag.name)
-                            }}
+                            className={cn(
+                                "text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 border font-medium",
+                                getTagPillClass(tag.name)
+                            )}
                         >
-                            {tag.name}
-                            <button onClick={() => handleSelectTag(tag)} className="hover:opacity-70">
+                            #{tag.name}
+                            <button
+                                type="button"
+                                onClick={() => handleSelectTag(tag)}
+                                className="hover:opacity-70 cursor-pointer"
+                                aria-label={`Remove ${tag.name}`}
+                            >
                                 <X size={10} />
                             </button>
                         </div>
                     ))}
                 <button
+                    type="button"
                     onClick={handleOpen}
                     className={cn(
-                        "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-0.5",
+                        "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors p-0.5 cursor-pointer",
                         triggerClassName
                     )}
+                    aria-label="Manage tags"
+                    title="Manage tags"
                 >
-                    <TagIcon size={14} />
+                    <TagIcon size={13} strokeWidth={1.9} />
                 </button>
             </div>
 
-            {/* Dropdown */}
             {isOpen && (
-                <div className="absolute top-full left-0 mt-1 w-48 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-lg rounded-lg z-50 p-2 text-sm">
+                <div className="absolute top-full right-0 mt-2 w-52 tactile-panel rounded-[18px] shadow-xl z-50 p-2.5 text-sm">
                     <input
                         type="text"
-                        placeholder="Search or create..."
-                        className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded px-2 py-1 mb-2 focus:outline-none text-xs"
+                        placeholder="Search or create tag..."
+                        className="w-full bg-white dark:bg-[#1a1a1e] border border-black/10 dark:border-white/10 rounded-full px-3 py-1.5 mb-2 focus:outline-none text-xs"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         autoFocus
                     />
 
-                    <div className="max-h-32 overflow-y-auto space-y-1">
-                        {loading && <div className="text-xs text-neutral-400 p-1">Loading...</div>}
+                    <div className="max-h-36 overflow-y-auto space-y-1">
+                        {loading && <div className="text-xs text-neutral-400 p-1.5">Loading...</div>}
 
                         {!loading && filteredTags.map(tag => {
                             const isAssigned = assignedTags.some(t => t.id === tag.id);
                             return (
                                 <button
                                     key={tag.id}
+                                    type="button"
                                     onClick={() => handleSelectTag(tag)}
-                                    className="w-full text-left px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded flex justify-between items-center text-xs"
+                                    className="w-full text-left px-2 py-1 hover:bg-black/5 dark:hover:bg-white/5 rounded-full flex justify-between items-center text-xs cursor-pointer"
                                 >
                                     <span
-                                        className="truncate px-1.5 py-0.5 rounded-full"
-                                        style={{
-                                            backgroundColor: stringToBgColor(tag.name),
-                                            color: stringToColor(tag.name)
-                                        }}
+                                        className={cn(
+                                            "truncate px-2 py-0.5 rounded-full border font-medium",
+                                            getTagPillClass(tag.name)
+                                        )}
                                     >
-                                        {tag.name}
+                                        #{tag.name}
                                     </span>
-                                    {isAssigned && <Check size={12} className="text-neutral-900 dark:text-white" />}
+                                    {isAssigned && <Check size={12} className="text-neutral-900 dark:text-white mr-1" />}
                                 </button>
                             );
                         })}
 
                         {!loading && query && !filteredTags.find(t => t.name.toLowerCase() === query.toLowerCase()) && (
                             <button
+                                type="button"
                                 onClick={handleCreateTag}
-                                className="w-full text-left px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded text-neutral-500 flex items-center gap-1 text-xs"
+                                className="w-full text-left px-2.5 py-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-full text-neutral-600 dark:text-neutral-300 flex items-center gap-1.5 text-xs cursor-pointer"
                             >
-                                <Plus size={12} /> Create "{query}"
+                                <Plus size={12} /> Create &quot;{query}&quot;
                             </button>
                         )}
 
                         {!loading && filteredTags.length === 0 && !query && (
-                            <div className="text-xs text-neutral-400 p-1">No tags found</div>
+                            <div className="text-xs text-neutral-400 p-1.5">No tags found</div>
                         )}
                     </div>
                 </div>

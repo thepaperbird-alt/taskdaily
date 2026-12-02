@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Calendar, Clock, ChevronDown, CalendarDays } from 'lucide-react';
 import { getAppleCalendarEvents, CalendarEvent } from '@/actions/calendar';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
 export default function CalendarWidget() {
@@ -24,7 +23,7 @@ export default function CalendarWidget() {
             }
         }
         fetchEvents();
-        const interval = setInterval(fetchEvents, 5 * 60 * 1000); // 5 mins
+        const interval = setInterval(fetchEvents, 5 * 60 * 1000);
         return () => clearInterval(interval);
     }, []);
 
@@ -39,7 +38,7 @@ export default function CalendarWidget() {
     }, []);
 
     if (loading && events.length === 0) {
-        return <div className="w-10 h-10 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />;
+        return <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-[#e4e4e8]/50 dark:bg-[#27272d] animate-pulse" />;
     }
 
     if (events.length === 0) return null;
@@ -47,86 +46,70 @@ export default function CalendarWidget() {
     return (
         <div className="relative" ref={dropdownRef}>
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className={cn(
-                    "flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border transition-all duration-300",
-                    isOpen 
-                        ? "bg-cyan-50 dark:bg-cyan-950/30 border-cyan-200 dark:border-cyan-800 shadow-sm" 
-                        : "bg-white/50 dark:bg-neutral-800/50 backdrop-blur-sm border-neutral-200/50 dark:border-neutral-700/50 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                    "h-9 md:h-10 flex items-center gap-2 px-3 rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.16)] transition-all duration-200 cursor-pointer",
+                    isOpen
+                        ? "bg-white text-neutral-900 border-white dark:bg-[#32323a] dark:text-white dark:border-white/15"
+                        : "bg-[#e4e4e8] hover:bg-white text-[#1c1c20] border-white/40 dark:bg-[#27272d] dark:hover:bg-[#32323a] dark:text-neutral-200 dark:border-white/10"
                 )}
             >
-                <div className="relative">
-                    <Calendar size={18} className={cn(
-                        "transition-colors duration-300",
-                        isOpen ? "text-cyan-600 dark:text-cyan-400" : "text-neutral-500 dark:text-neutral-400"
-                    )} />
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-cyan-500 text-[9px] font-bold text-white shadow-sm">
+                <div className="relative flex items-center">
+                    <Calendar size={15} strokeWidth={1.9} />
+                    <span className="ml-1.5 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-neutral-900 dark:bg-[#f4fe4c] text-[9px] font-bold text-white dark:text-black">
                         {events.length}
                     </span>
                 </div>
-                <div className="hidden lg:flex flex-col items-start leading-none">
-                    <span className={cn(
-                        "text-[10px] font-bold uppercase tracking-wider mb-0.5",
-                        isOpen ? "text-cyan-700 dark:text-cyan-300" : "text-neutral-400 dark:text-neutral-500"
-                    )}>
-                        Events
-                    </span>
-                    <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate max-w-[100px]">
-                        {events[0].title}
-                    </span>
-                </div>
-                <ChevronDown size={14} className={cn(
-                    "text-neutral-400 transition-transform duration-300",
-                    isOpen && "rotate-180 text-cyan-500"
-                )} />
+                <span className="hidden lg:inline text-xs font-medium truncate max-w-[90px]">
+                    {events[0].title}
+                </span>
+                <ChevronDown
+                    size={13}
+                    className={cn("opacity-60 transition-transform duration-200", isOpen && "rotate-180")}
+                />
             </button>
 
-            {/* Dropdown Popover */}
             {isOpen && (
-                <div className="absolute right-0 mt-3 w-80 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-xl border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl shadow-neutral-200/50 dark:shadow-black/50 z-50 overflow-hidden animate-in fade-in zoom-in duration-200 origin-top-right">
-                    <div className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between bg-neutral-50/50 dark:bg-neutral-800/30">
-                        <h3 className="text-sm font-bold text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
-                            <CalendarDays size={16} className="text-cyan-500" />
+                <div className="absolute right-0 mt-2.5 w-80 bg-[#f4f4f7]/95 dark:bg-[#25252a]/95 backdrop-blur-xl border border-black/10 dark:border-white/10 rounded-[22px] shadow-2xl z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                        <h3 className="text-xs font-bold text-neutral-800 dark:text-neutral-100 flex items-center gap-2 uppercase tracking-wider">
+                            <CalendarDays size={14} />
                             Today&apos;s Schedule
                         </h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 uppercase">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
                             {events.length} Events
                         </span>
                     </div>
-                    
-                    <div className="max-h-[400px] overflow-y-auto p-2 scrollbar-none">
+
+                    <div className="max-h-[340px] overflow-y-auto p-2 space-y-1">
                         {events.map((event, index) => {
                             const [sh, sm] = event.start.split(':').map(Number);
                             const [eh, em] = event.end.split(':').map(Number);
-                            
+
                             const formatTime = (h: number, m: number) => {
                                 const ampm = h >= 12 ? 'PM' : 'AM';
                                 const h12 = h % 12 || 12;
                                 const mStr = m.toString().padStart(2, '0');
                                 return `${h12}:${mStr} ${ampm}`;
                             };
-                            
+
                             return (
-                                <div 
+                                <div
                                     key={index}
-                                    className="group p-3 rounded-2xl hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors cursor-default"
+                                    className="p-2.5 rounded-2xl hover:bg-white dark:hover:bg-white/5 transition-colors"
                                 >
-                                    <div className="flex items-start gap-3">
-                                        <div className="mt-1 flex flex-col items-center">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.6)]" />
-                                            {index !== events.length - 1 && (
-                                                <div className="w-px h-10 bg-neutral-200 dark:bg-neutral-700 mt-1" />
-                                            )}
-                                        </div>
+                                    <div className="flex items-start gap-2.5">
+                                        <div className="mt-1.5 w-2 h-2 rounded-full bg-[#f4fe4c] border border-black/20 shrink-0" />
                                         <div className="flex-1 min-w-0">
-                                            <h4 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 truncate group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">
+                                            <h4 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate">
                                                 {event.title}
                                             </h4>
-                                            <div className="flex items-center gap-2 mt-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                                            <div className="flex items-center gap-2 mt-1 text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
                                                 <Clock size={10} />
-                                                {formatTime(sh, sm)} - {formatTime(eh, em)}
+                                                <span>{formatTime(sh, sm)} - {formatTime(eh, em)}</span>
                                                 {event.calendar && (
-                                                    <span className="opacity-50 text-[9px] px-1.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 ml-1">
+                                                    <span className="px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[9px]">
                                                         {event.calendar}
                                                     </span>
                                                 )}
@@ -136,15 +119,6 @@ export default function CalendarWidget() {
                                 </div>
                             );
                         })}
-                    </div>
-                    
-                    <div className="p-3 bg-neutral-50/50 dark:bg-neutral-800/30 border-t border-neutral-100 dark:border-neutral-800">
-                        <button 
-                            onClick={() => setIsOpen(false)}
-                            className="w-full py-2 text-[11px] font-bold text-neutral-400 hover:text-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300 uppercase tracking-widest transition-colors"
-                        >
-                            Close
-                        </button>
                     </div>
                 </div>
             )}

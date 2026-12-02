@@ -30,7 +30,7 @@ export default function TaskItem({ task }: { task: Task }) {
         try {
             await toggleTask(task.id, newState);
         } catch (error) {
-            setCompleted(!newState); // Revert on error
+            setCompleted(!newState);
             console.error(error);
         }
     }
@@ -51,29 +51,39 @@ export default function TaskItem({ task }: { task: Task }) {
 
     return (
         <div
-            className="flex items-center gap-2 px-2 py-1.5 bg-yellow-200 border border-yellow-400/50 text-black rounded group shadow-sm transition-all hover:shadow-md"
+            className={cn(
+                "flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border group shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-all",
+                completed
+                    ? "bg-white/60 dark:bg-[#222227] border-black/[0.06] dark:border-white/[0.06] text-neutral-500 dark:text-neutral-400"
+                    : "bg-[var(--note-yellow)] border-[var(--note-yellow-border)] text-[var(--note-yellow-ink)] hover:shadow-md"
+            )}
         >
             <button
+                type="button"
                 onClick={handleToggle}
                 className={cn(
-                    "w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
+                    "w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer",
                     completed
-                        ? "bg-black border-black text-white"
+                        ? "bg-neutral-900 border-neutral-900 text-white dark:bg-white dark:border-white dark:text-black"
                         : "border-black/30 hover:border-black/60 bg-white/60 text-black"
                 )}
+                aria-label={completed ? "Mark incomplete" : "Mark complete"}
             >
                 {completed && <Check size={10} strokeWidth={3} />}
             </button>
 
             <div className="flex-1 min-w-0 overflow-hidden">
                 <div className={cn(
-                    "text-xs transition-all truncate font-medium text-black",
-                    completed && "line-through opacity-50"
+                    "text-[11px] transition-all truncate font-medium",
+                    completed && "line-through opacity-60"
                 )}>
                     <HashtagText text={task.title} monochrome />
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[9px] font-medium uppercase tracking-widest text-black/60 leading-none">
+                    <span className={cn(
+                        "text-[9px] font-medium uppercase tracking-widest leading-none",
+                        completed ? "text-neutral-400" : "text-black/55"
+                    )}>
                         {dateLabel}
                     </span>
                     <div className="shrink-0 opacity-80 hover:opacity-100 transition-opacity">
@@ -81,18 +91,19 @@ export default function TaskItem({ task }: { task: Task }) {
                             taskId={task.id}
                             assignedTags={task.tags || []}
                             hideTagsInText={task.title}
-                            triggerClassName="text-black/60 hover:text-black"
+                            triggerClassName={completed ? "text-neutral-400" : "text-black/55 hover:text-black"}
                         />
                     </div>
                 </div>
             </div>
 
             <button
+                type="button"
                 onClick={handleDelete}
-                className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 p-1 text-black/60 hover:text-red-600 transition-all shrink-0 hover:bg-black/5 rounded"
+                className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 p-1.5 text-black/50 hover:text-red-600 transition-all shrink-0 hover:bg-black/5 rounded-full cursor-pointer"
                 aria-label="Delete task"
             >
-                <Trash2 size={14} />
+                <Trash2 size={13} />
             </button>
         </div>
     );

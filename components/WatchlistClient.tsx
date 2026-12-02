@@ -21,15 +21,33 @@ import {
 } from '@dnd-kit/sortable';
 import { MediaItem, updateMediaOrder, updateMediaItem, deleteMediaItem } from '@/actions/watchlist';
 import { cn } from '@/lib/utils';
-import { Plus, Tv, Film, MoreVertical, Edit2, Gamepad2, ShoppingBag, Plane, Book } from 'lucide-react';
+import { Plus, Tv, Film, Gamepad2, ShoppingBag, Plane, Book } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableMediaCard } from './SortableMediaCard';
 import AddMediaModal from './AddMediaModal';
 
 const COLUMNS = [
-  { id: 'to_watch', title: 'Waiting', color: 'bg-pink-100/50 dark:bg-pink-950/10', border: 'border-pink-200 dark:border-pink-900/30' },
-  { id: 'current', title: 'Current', color: 'bg-yellow-100/50 dark:bg-yellow-950/10', border: 'border-yellow-200 dark:border-yellow-900/30' },
-  { id: 'completed', title: 'Done', color: 'bg-green-100/50 dark:bg-green-950/10', border: 'border-green-200 dark:border-green-900/30' }
+  {
+    id: 'to_watch',
+    title: 'Waiting',
+    dotClass: 'bg-rose-400',
+    trayClass: 'bg-[#f4f4f7] dark:bg-[#25252a]',
+    headerBg: 'bg-rose-500/[0.06] dark:bg-rose-500/[0.08]',
+  },
+  {
+    id: 'current',
+    title: 'Current',
+    dotClass: 'bg-[#d8e318]',
+    trayClass: 'bg-[#fafbe8] dark:bg-[#272722]',
+    headerBg: 'bg-[var(--note-yellow)]/45 dark:bg-[var(--note-yellow)]/15',
+  },
+  {
+    id: 'completed',
+    title: 'Done',
+    dotClass: 'bg-emerald-500',
+    trayClass: 'bg-[#f4f4f7] dark:bg-[#25252a]',
+    headerBg: 'bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08]',
+  }
 ];
 
 function DroppableColumn({ id, children, className }: { id: string, children: React.ReactNode, className: string }) {
@@ -92,8 +110,7 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
   const handleDragOver = (event: DragOverEvent) => {
     const { active, over } = event;
     if (!over) return;
-    
-    // ... basic logic to move item between columns while dragging ...
+
     const activeId = active.id as string;
     const overId = over.id as string;
 
@@ -110,16 +127,7 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
     }
 
     setItems((prev) => {
-      const activeItems = prev.filter(i => i.status === activeContainer);
-      const overItems = prev.filter(i => i.status === overContainer);
-      
-      const activeIndex = activeItems.findIndex(i => i.id === activeId);
-      const overIndex = overItem ? overItems.findIndex(i => i.id === overId) : 0;
-
-      const newIndex = overIndex >= 0 ? overIndex : overItems.length;
-
       const updatedItem = { ...activeItem, status: overContainer as any };
-      
       return [
         ...prev.filter(i => i.id !== activeId),
         updatedItem
@@ -139,65 +147,62 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
     if (!activeItem) return;
 
     const overContainer = items.find(i => i.id === overId)?.status || COLUMNS.find(c => c.id === overId)?.id;
-    
     if (!overContainer) return;
 
     let newItems = [...items];
-    const containerItems = newItems.filter(i => i.status === overContainer).sort((a,b) => a.order_index - b.order_index);
-    
+    const containerItems = newItems.filter(i => i.status === overContainer).sort((a, b) => a.order_index - b.order_index);
+
     const oldIndex = containerItems.findIndex(i => i.id === activeId);
     let newIndex = containerItems.findIndex(i => i.id === overId);
-    
+
     if (newIndex === -1) {
-        newIndex = containerItems.length - 1;
+      newIndex = containerItems.length - 1;
     }
 
     const reorderedContainerItems = arrayMove(containerItems, oldIndex, newIndex);
-    
-    // Update items array locally
+
     const itemsWithoutContainer = newItems.filter(i => i.status !== overContainer);
     newItems = [...itemsWithoutContainer, ...reorderedContainerItems.map((item, index) => ({
-        ...item,
-        status: overContainer as any,
-        order_index: index * 1024
+      ...item,
+      status: overContainer as any,
+      order_index: index * 1024
     }))];
-    
+
     setItems(newItems);
 
-    // Compute if anything actually changed compared to initialMedia (the source of truth)
     const hasChanges = reorderedContainerItems.some((item, index) => {
-        const original = initialMedia.find(i => i.id === item.id);
-        const newOrder = index * 1024;
-        return !original || original.status !== overContainer || original.order_index !== newOrder;
+      const original = initialMedia.find(i => i.id === item.id);
+      const newOrder = index * 1024;
+      return !original || original.status !== overContainer || original.order_index !== newOrder;
     });
 
     if (hasChanges) {
-        const updates = reorderedContainerItems.map((item, index) => ({
-            id: item.id,
-            status: overContainer as any,
-            order_index: index * 1024
-        }));
-        await updateMediaOrder(updates);
+      const updates = reorderedContainerItems.map((item, index) => ({
+        id: item.id,
+        status: overContainer as any,
+        order_index: index * 1024
+      }));
+      await updateMediaOrder(updates);
     }
   };
 
   const openAddModal = (status: 'to_watch' | 'current' | 'completed') => {
-      setAddStatus(status);
-      setEditItem(null);
-      setIsAddModalOpen(true);
+    setAddStatus(status);
+    setEditItem(null);
+    setIsAddModalOpen(true);
   };
 
   const openEditModal = (item: MediaItem) => {
-      setEditItem(item);
-      setAddStatus(item.status);
-      setIsAddModalOpen(true);
+    setEditItem(item);
+    setAddStatus(item.status);
+    setIsAddModalOpen(true);
   };
 
   const handleMoveRight = async (item: MediaItem) => {
     const statuses = ['to_watch', 'current', 'completed'] as const;
     const currentIndex = statuses.indexOf(item.status as any);
     if (currentIndex >= statuses.length - 1) return;
-    
+
     const nextStatus = statuses[currentIndex + 1];
     await updateItemStatus(item, nextStatus);
   };
@@ -206,25 +211,25 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
     const statuses = ['to_watch', 'current', 'completed'] as const;
     const currentIndex = statuses.indexOf(item.status as any);
     if (currentIndex <= 0) return;
-    
+
     const prevStatus = statuses[currentIndex - 1];
     await updateItemStatus(item, prevStatus);
   };
 
   const updateItemStatus = async (item: MediaItem, newStatus: string) => {
-    const overItems = items.filter(i => i.status === newStatus).sort((a,b) => a.order_index - b.order_index);
+    const overItems = items.filter(i => i.status === newStatus).sort((a, b) => a.order_index - b.order_index);
     const newOrderIndex = overItems.length > 0 ? overItems[0].order_index - 1024 : 1024;
 
     const updatedItem = { ...item, status: newStatus as any, order_index: newOrderIndex };
 
     setItems((prev) => [
-        ...prev.filter(i => i.id !== item.id),
-        updatedItem
+      ...prev.filter(i => i.id !== item.id),
+      updatedItem
     ]);
 
     await updateMediaItem(item.id, {
-        status: newStatus as any,
-        order_index: newOrderIndex
+      status: newStatus as any,
+      order_index: newOrderIndex
     });
   };
 
@@ -233,108 +238,154 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
     await deleteMediaItem(id);
   };
 
+  const filters = [
+    { id: 'all', label: 'All', icon: null },
+    { id: 'movie', label: 'Movies', icon: Film },
+    { id: 'tv', label: 'Shows', icon: Tv },
+    { id: 'game', label: 'Games', icon: Gamepad2 },
+    { id: 'book', label: 'Books', icon: Book },
+    { id: 'gadget', label: 'Shopping', icon: ShoppingBag },
+    { id: 'travel', label: 'Travel', icon: Plane },
+  ] as const;
+
   return (
-    <div className="h-full flex flex-col p-4 md:p-6 overflow-hidden">
-        {/* Filters & Header */}
-        <div className="flex items-center justify-between mb-4 md:mb-6 shrink-0">
-            {/* Mobile Tab Nav within Watchlist */}
-            <div className="flex md:hidden bg-neutral-200/50 dark:bg-neutral-800/50 p-1 rounded-lg w-full max-w-sm mx-auto">
-               {COLUMNS.map(col => (
-                   <button 
-                    key={col.id}
-                    onClick={() => handleTabChange(col.id as any)}
-                    className={cn(
-                        "flex-1 py-1.5 text-xs font-semibold rounded-md transition-all touch-manipulation",
-                        activeTab === col.id 
-                            ? "bg-white dark:bg-neutral-900 text-black dark:text-white shadow-sm" 
-                            : "text-neutral-500 dark:text-neutral-400"
-                    )}
-                   >
-                    {col.title}
-                   </button>
-               ))}
-            </div>
-
-            <div className="hidden md:flex gap-2">
-                 <button onClick={() => handleTypeChange('all')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors border", typeFilter === 'all' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}>All</button>
-                 <button onClick={() => handleTypeChange('movie')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'movie' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><Film size={14}/> Movies</button>
-                 <button onClick={() => handleTypeChange('tv')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'tv' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><Tv size={14}/> Shows</button>
-                 <button onClick={() => handleTypeChange('game')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'game' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><Gamepad2 size={14}/> Games</button>
-                 <button onClick={() => handleTypeChange('book')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'book' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><Book size={14}/> Books</button>
-                 <button onClick={() => handleTypeChange('gadget')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'gadget' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><ShoppingBag size={14}/> Shopping</button>
-                 <button onClick={() => handleTypeChange('travel')} className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1 border", typeFilter === 'travel' ? "bg-black dark:bg-white text-white dark:text-black border-transparent" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800")}><Plane size={14}/> Travel</button>
-            </div>
-        </div>
-
-        {/* Board */}
-        <div className="flex-1 overflow-hidden">
-            <DndContext
-                sensors={sensors}
-                collisionDetection={closestCorners}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDragEnd={handleDragEnd}
+    <div className="h-full flex flex-col overflow-hidden pb-16 md:pb-0">
+      {/* Filters & Mobile Segmented Switch */}
+      <div className="flex items-center justify-between gap-2 mb-3 md:mb-4 shrink-0 flex-wrap">
+        {/* Mobile Tab Nav */}
+        <div className="flex md:hidden bg-[var(--shell-track)] p-[3px] rounded-full w-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]">
+          {COLUMNS.map(col => (
+            <button
+              key={col.id}
+              type="button"
+              onClick={() => handleTabChange(col.id as any)}
+              className={cn(
+                "flex-1 py-1.5 text-xs rounded-full transition-all touch-manipulation cursor-pointer",
+                activeTab === col.id
+                  ? "bg-white dark:bg-[#35353d] text-[#141416] dark:text-white font-semibold shadow-sm"
+                  : "text-neutral-500 dark:text-neutral-400 font-medium"
+              )}
             >
-                <div className="flex gap-4 md:gap-6 h-full w-full">
-                    {COLUMNS.map((col) => {
-                        const colItems = getItemsByColumn(col.id);
-                        const isMobileHidden = activeTab !== col.id;
-                        
-                        return (
-                        <DroppableColumn 
-                            key={col.id} 
-                            id={col.id}
-                            className={cn(
-                                "flex-1 flex flex-col h-full rounded-[2rem] border-2 overflow-hidden",
-                                col.color, col.border,
-                                isMobileHidden ? "hidden md:flex" : "flex"
-                            )}
-                        >
-                            <div className={cn("p-4 md:p-5 border-b-2 border-dashed flex items-center justify-between shrink-0", col.border)}>
-                                <h2 className="text-sm md:text-base font-bold text-neutral-800 dark:text-neutral-100">{col.title} <span className="text-neutral-400 font-normal ml-1">({colItems.length})</span></h2>
-                                <button 
-                                    onClick={() => openAddModal(col.id as any)}
-                                    className="p-1.5 rounded-full hover:bg-white/50 dark:hover:bg-neutral-800 bg-white/30 dark:bg-neutral-800/30 text-neutral-700 dark:text-neutral-300 transition-colors"
-                                >
-                                    <Plus size={16} strokeWidth={3} />
-                                </button>
-                            </div>
-                            <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-3">
-                                <SortableContext id={col.id} items={colItems.map(i => i.id)} strategy={verticalListSortingStrategy}>
-                                    {colItems.map((item) => (
-                                        <SortableMediaCard 
-                                            key={item.id} 
-                                            item={item} 
-                                            onEdit={() => openEditModal(item)} 
-                                            onMoveLeft={item.status !== 'to_watch' ? () => handleMoveLeft(item) : undefined}
-                                            onMoveRight={item.status !== 'completed' ? () => handleMoveRight(item) : undefined}
-                                            onDelete={() => handleDelete(item.id)}
-                                        />
-                                    ))}
-                                    {colItems.length === 0 && (
-                                        <div className="h-24 rounded-xl border-2 border-dashed border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-xs text-neutral-400 dark:text-neutral-500 italic">
-                                            Drop items here
-                                        </div>
-                                    )}
-                                </SortableContext>
-                            </div>
-                        </DroppableColumn>
-                    )})}
-                </div>
-
-                <DragOverlay>
-                    {activeItem ? <SortableMediaCard item={activeItem} isOverlay /> : null}
-                </DragOverlay>
-            </DndContext>
+              {col.title}
+            </button>
+          ))}
         </div>
-        
-        {isAddModalOpen && (
-            <AddMediaModal 
-                status={addStatus} 
-                onClose={() => { setIsAddModalOpen(false); setEditItem(null); }} 
-                editItem={editItem}
-            />
-        )}
+
+        {/* Desktop Type Filter Pills */}
+        <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+          {filters.map((f) => {
+            const Icon = f.icon;
+            const active = typeFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => handleTypeChange(f.id)}
+                className={cn(
+                  "px-3 py-1 text-[11px] rounded-full transition-all flex items-center gap-1.5 cursor-pointer",
+                  active
+                    ? "bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black font-semibold shadow-sm"
+                    : "tactile-pill text-neutral-700 dark:text-neutral-300 font-medium hover:bg-white dark:hover:bg-[#35353d]"
+                )}
+              >
+                {Icon && <Icon size={13} strokeWidth={2} />}
+                <span>{f.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openAddModal('to_watch')}
+          className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black text-[11px] font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+        >
+          <Plus size={14} strokeWidth={2.4} />
+          <span>Add Item</span>
+        </button>
+      </div>
+
+      {/* Board */}
+      <div className="flex-1 overflow-hidden min-h-0">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="flex gap-3 md:gap-4 h-full w-full">
+            {COLUMNS.map((col) => {
+              const colItems = getItemsByColumn(col.id);
+              const isMobileHidden = activeTab !== col.id;
+
+              return (
+                <DroppableColumn
+                  key={col.id}
+                  id={col.id}
+                  className={cn(
+                    "flex-1 flex flex-col h-full rounded-[22px] border border-black/[0.06] dark:border-white/[0.08] shadow-[inset_0_1px_0_var(--shell-highlight),0_2px_10px_rgba(0,0,0,0.04)] overflow-hidden",
+                    col.trayClass,
+                    isMobileHidden ? "hidden md:flex" : "flex"
+                  )}
+                >
+                  <div className={cn("px-4 py-3.5 border-b border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between shrink-0", col.headerBg)}>
+                    <div className="flex items-center gap-2">
+                      <span className={cn("w-2 h-2 rounded-full shrink-0", col.dotClass)} />
+                      <h2 className="text-[12px] font-semibold text-neutral-900 dark:text-neutral-100">
+                        {col.title}
+                      </h2>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
+                        {colItems.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openAddModal(col.id as any)}
+                      className="w-7 h-7 rounded-full tactile-pill flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-[#35353d] transition-colors cursor-pointer"
+                      aria-label={`Add item to ${col.title}`}
+                    >
+                      <Plus size={14} strokeWidth={2.5} />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+                    <SortableContext id={col.id} items={colItems.map(i => i.id)} strategy={verticalListSortingStrategy}>
+                      {colItems.map((item) => (
+                        <SortableMediaCard
+                          key={item.id}
+                          item={item}
+                          onEdit={() => openEditModal(item)}
+                          onMoveLeft={item.status !== 'to_watch' ? () => handleMoveLeft(item) : undefined}
+                          onMoveRight={item.status !== 'completed' ? () => handleMoveRight(item) : undefined}
+                          onDelete={() => handleDelete(item.id)}
+                        />
+                      ))}
+                      {colItems.length === 0 && (
+                        <div className="h-24 rounded-[18px] border border-dashed border-black/10 dark:border-white/10 flex items-center justify-center text-xs font-mono text-neutral-400 dark:text-neutral-500 italic">
+                          Drop items here
+                        </div>
+                      )}
+                    </SortableContext>
+                  </div>
+                </DroppableColumn>
+              );
+            })}
+          </div>
+
+          <DragOverlay>
+            {activeItem ? <SortableMediaCard item={activeItem} isOverlay /> : null}
+          </DragOverlay>
+        </DndContext>
+      </div>
+
+      {isAddModalOpen && (
+        <AddMediaModal
+          status={addStatus}
+          onClose={() => { setIsAddModalOpen(false); setEditItem(null); }}
+          editItem={editItem}
+        />
+      )}
     </div>
   );
 }

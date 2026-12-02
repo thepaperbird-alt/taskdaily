@@ -7,9 +7,7 @@ import TaskItem from './TaskItem';
 import { Task } from '@/lib/types';
 import { useHashtagAutocomplete } from './useHashtagAutocomplete';
 import HashtagDropdown from './HashtagDropdown';
-import AppleCalendarEvents from './AppleCalendarEvents';
 
-// DnD Imports
 import {
     DndContext,
     closestCenter,
@@ -28,7 +26,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-// Wrapper for Sortable item
 function SortableTaskItem({ task, disabled }: { task: Task, disabled: boolean }) {
     const {
         attributes,
@@ -45,7 +42,7 @@ function SortableTaskItem({ task, disabled }: { task: Task, disabled: boolean })
         opacity: isDragging ? 0.6 : 1,
         zIndex: isDragging ? 10 : 1,
         position: 'relative' as const,
-        touchAction: 'none', // Prevent scrolling issues on touch devices just in case
+        touchAction: 'none',
     };
 
     return (
@@ -61,7 +58,6 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
     const [orderedTasks, setOrderedTasks] = useState(tasks);
     const [isDesktop, setIsDesktop] = useState(false);
 
-    // Sync order from local storage
     useEffect(() => {
         setIsDesktop(window.innerWidth >= 768);
         const handleResize = () => setIsDesktop(window.innerWidth >= 768);
@@ -75,18 +71,16 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
                 orderArray.forEach((id, index) => orderMap.set(id, index));
 
                 const sorted = [...tasks].sort((a, b) => {
-                    // Always put completed tasks at the bottom
                     if (a.completed && !b.completed) return 1;
                     if (!a.completed && b.completed) return -1;
 
                     const indexA = orderMap.has(a.id) ? orderMap.get(a.id) : -1;
                     const indexB = orderMap.has(b.id) ? orderMap.get(b.id) : -1;
                     if (indexA !== indexB) return indexA - indexB;
-                    return 0; // Keep original relative order for new tasks
+                    return 0;
                 });
                 setOrderedTasks(sorted);
             } catch (e) {
-                // Fallback sort if parsing fails
                 setOrderedTasks([...tasks].sort((a, b) => {
                     if (a.completed && !b.completed) return 1;
                     if (!a.completed && b.completed) return -1;
@@ -107,7 +101,7 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
-                distance: 5, // 5px drag to activate
+                distance: 5,
             },
         }),
         useSensor(KeyboardSensor, {
@@ -130,7 +124,6 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
         }
     };
 
-    // Autocomplete Hook
     const {
         showDropdown,
         filteredTags,
@@ -149,14 +142,14 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
 
     return (
         <div className="h-full flex flex-col">
-            <div className="relative mb-6">
+            <div className="relative mb-4 shrink-0">
                 <form action={handleSubmit} ref={formRef} className="flex gap-2">
                     <div className="relative flex-1">
                         <input
                             name="title"
                             type="text"
                             placeholder="Add a new task..."
-                            className="input w-full font-mono"
+                            className="input w-full text-[11px] py-2"
                             required
                             value={inputValue}
                             onChange={handleChange}
@@ -171,16 +164,19 @@ export default function TaskListClient({ tasks, allTags }: { tasks: Task[], allT
                             onSelect={selectTag}
                         />
                     </div>
-                    <button type="submit" className="btn btn-primary whitespace-nowrap">
-                        <Plus size={18} />
+                    <button
+                        type="submit"
+                        className="w-9 h-9 rounded-full bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black flex items-center justify-center shrink-0 hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer"
+                        aria-label="Add task"
+                    >
+                        <Plus size={16} strokeWidth={2.3} />
                     </button>
                 </form>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-neutral-200 dark:scrollbar-thumb-neutral-800 pb-20">
-                <AppleCalendarEvents />
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 pb-16">
                 {orderedTasks.length === 0 ? (
-                    <div className="text-center text-neutral-400 mt-10 text-sm">
+                    <div className="text-center text-neutral-400 mt-10 text-xs font-mono">
                         No tasks yet. Add one above!
                     </div>
                 ) : (

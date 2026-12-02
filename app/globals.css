@@ -1,83 +1,192 @@
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+@theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: 'Fira Code', monospace;
+  --font-sans: var(--font-geist-sans, ui-sans-serif), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-typewriter, "Courier Prime"), "Courier Prime", "Courier New", Courier, monospace;
+}
+
+.font-typewriter {
+  font-family: var(--font-typewriter), "Courier Prime", "Courier New", Courier, monospace;
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+
+  --background: #4e4e52;
+  --foreground: #18181b;
   --task-bg-lightness: 85%;
+
+  /* TaskDaily Tactile Shell Tokens */
+  --backdrop-bg: #4f4f53;
+  --backdrop-glow: #5d5d62;
+  --shell-bg: #ebebf0;
+  --shell-card: #f4f4f7;
+  --shell-rail: #eeeff3;
+  --shell-track: #dcdce2;
+  --shell-pill: #f7f7fa;
+  --shell-border: rgba(0, 0, 0, 0.07);
+  --shell-highlight: rgba(255, 255, 255, 0.85);
+  --note-yellow: #f4fe4c;
+  --note-yellow-border: #e4ee38;
+  --note-yellow-ink: #181816;
+
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #121214;
+    --foreground: #ededef;
     --task-bg-lightness: 25%;
+
+    --backdrop-bg: #111113;
+    --backdrop-glow: #1b1b1f;
+    --shell-bg: #1d1d21;
+    --shell-card: #25252a;
+    --shell-rail: #232328;
+    --shell-track: #17171a;
+    --shell-pill: #2c2c32;
+    --shell-border: rgba(255, 255, 255, 0.08);
+    --shell-highlight: rgba(255, 255, 255, 0.06);
+    --note-yellow: #e5ee42;
+    --note-yellow-border: #ccd535;
+    --note-yellow-ink: #141412;
+
+    --scrollbar-thumb: rgba(255, 255, 255, 0.2);
   }
 }
 
-:root.dark, .dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+:root.dark,
+.dark {
+  --background: #121214;
+  --foreground: #ededef;
   --task-bg-lightness: 25%;
+
+  --backdrop-bg: #111113;
+  --backdrop-glow: #1b1b1f;
+  --shell-bg: #1d1d21;
+  --shell-card: #25252a;
+  --shell-rail: #232328;
+  --shell-track: #17171a;
+  --shell-pill: #2c2c32;
+  --shell-border: rgba(255, 255, 255, 0.08);
+  --shell-highlight: rgba(255, 255, 255, 0.06);
+  --note-yellow: #e5ee42;
+  --note-yellow-border: #ccd535;
+  --note-yellow-ink: #141412;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
 }
 
+:root:not(.dark) {
+  --background: #4e4e52;
+  --foreground: #18181b;
+  --task-bg-lightness: 85%;
+
+  --backdrop-bg: #4f4f53;
+  --backdrop-glow: #5d5d62;
+  --shell-bg: #ebebf0;
+  --shell-card: #f4f4f7;
+  --shell-rail: #eeeff3;
+  --shell-track: #dcdce2;
+  --shell-pill: #f7f7fa;
+  --shell-border: rgba(0, 0, 0, 0.07);
+  --shell-highlight: rgba(255, 255, 255, 0.85);
+  --note-yellow: #f4fe4c;
+  --note-yellow-border: #e4ee38;
+  --note-yellow-ink: #181816;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+}
+
+html,
 body {
-  background: var(--background);
+  background: var(--backdrop-bg);
   color: var(--foreground);
-  @apply font-sans antialiased;
+  font-family: var(--font-sans);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  @apply antialiased;
+}
+
+.app-backdrop {
+  background-color: var(--backdrop-bg);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% 0%, var(--backdrop-glow) 0%, transparent 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+.tactile-panel {
+  background: var(--shell-card);
+  border: 1px solid var(--shell-border);
+  box-shadow:
+    inset 0 1px 0 var(--shell-highlight),
+    0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.tactile-rail {
+  background: var(--shell-rail);
+  border: 1px solid var(--shell-border);
+  box-shadow:
+    inset 0 1px 0 var(--shell-highlight),
+    0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.tactile-pill {
+  background: var(--shell-pill);
+  border: 1px solid var(--shell-border);
+  box-shadow:
+    inset 0 1px 0 var(--shell-highlight),
+    0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 /* Custom Base Utilities */
 @layer components {
   .card {
-    @apply bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-800 p-4;
+    @apply rounded-[22px] p-4 border border-black/[0.07] dark:border-white/[0.08];
+    background: var(--shell-card);
+    box-shadow: inset 0 1px 0 var(--shell-highlight), 0 2px 10px rgba(0, 0, 0, 0.04);
   }
 
   .input {
-    @apply w-full px-3 py-2 bg-transparent border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-400 dark:focus:ring-neutral-600 transition-all;
+    @apply w-full px-3.5 py-2 rounded-full text-sm transition-all focus:outline-none focus:ring-2 focus:ring-neutral-400/50 dark:focus:ring-neutral-500/50;
+    background: var(--shell-pill);
+    border: 1px solid var(--shell-border);
   }
 
   .btn {
-    @apply px-4 py-2 rounded-lg font-medium transition-all active:scale-95;
+    @apply px-4 py-2 rounded-full font-medium transition-all active:scale-95 cursor-pointer;
   }
 
   .btn-primary {
-    @apply bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200;
+    @apply bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 shadow-sm;
   }
 }
 
-/* Custom Scrollbar Styles */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+/* Legacy fallback for WebKit/Blink browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 9999px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }

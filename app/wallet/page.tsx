@@ -1,24 +1,18 @@
-import Header from '@/components/Header';
-import MobileNav from '@/components/MobileNav';
+import AppShell from '@/components/AppShell';
 
 export default function WalletPage() {
   return (
-    <main className="h-[100dvh] flex flex-col bg-neutral-50 dark:bg-neutral-950 overflow-hidden">
-      {/* Header */}
-      <Header activeTab="wallet" />
-
-      {/* Content */}
-      <div className="flex-1 overflow-hidden relative bg-[#F8F9FA] dark:bg-neutral-950 flex flex-col">
-          <iframe 
-            src="https://expense-track-theta-one.vercel.app/" 
-            className="w-full h-full border-none flex-1"
+    <AppShell activeTab="wallet" mobileActiveTab="wallet">
+      <div className="flex-1 min-h-0 pb-16 md:pb-0 flex flex-col">
+        <div className="flex-1 rounded-[22px] tactile-panel overflow-hidden flex flex-col">
+          <iframe
+            src="https://expense-track-theta-one.vercel.app/"
+            className="w-full h-full border-none flex-1 bg-white dark:bg-neutral-950"
             title="Expense Daily"
             allow="payment; camera; microphone; clipboard-read; clipboard-write; geolocation"
           />
+        </div>
       </div>
-
-      {/* Mobile Nav */}
-      <MobileNav activeTab="wallet" />
-    </main>
+    </AppShell>
   );
 }

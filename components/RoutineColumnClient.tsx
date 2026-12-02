@@ -5,7 +5,6 @@ import { Clock, Trash2, Edit3, Check, X, Info, Plus } from 'lucide-react';
 import { addRoutine, updateRoutine, deleteRoutine } from '@/actions/routines';
 import { cn } from '@/lib/utils';
 
-// DnD Imports
 import {
     DndContext,
     closestCenter,
@@ -48,7 +47,6 @@ const DAYS_SHORT: Record<string, string> = {
     'Sunday': 'Sun'
 };
 
-// Wrapper for Sortable item
 interface SortableRoutineItemProps {
     routine: Routine;
     disabled: boolean;
@@ -98,7 +96,6 @@ const sortRoutinesByDay = (list: Routine[]): Routine[] => {
         const dayA = getEarliestDayIndex(a.days);
         const dayB = getEarliestDayIndex(b.days);
         if (dayA !== dayB) return dayA - dayB;
-        // Secondary sort by time
         return (a.time || '').localeCompare(b.time || '');
     });
 };
@@ -107,12 +104,10 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
     const [routines, setRoutines] = useState<Routine[]>(initialRoutines);
     const [loading, setLoading] = useState(false);
 
-    // Add form states
     const [newTitle, setNewTitle] = useState('');
     const [newTime, setNewTime] = useState('09:00');
     const [selectedDays, setSelectedDays] = useState<string[]>([]);
 
-    // Edit form states
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editTitle, setEditTitle] = useState('');
     const [editTime, setEditTime] = useState('');
@@ -139,7 +134,6 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
         });
     };
 
-    // Sync order and window resizing
     useEffect(() => {
         const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         setToday(days[new Date().getDay()]);
@@ -169,7 +163,6 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
         const handleResize = () => setIsDesktop(window.innerWidth >= 768);
         window.addEventListener('resize', handleResize);
 
-        // Determine the base routines list
         let baseRoutines = initialRoutines;
         if (isDbMissing) {
             const local = localStorage.getItem('td_routines_fallback');
@@ -193,14 +186,13 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                     const indexA = orderMap.has(a.id) ? orderMap.get(a.id) : -1;
                     const indexB = orderMap.has(b.id) ? orderMap.get(b.id) : -1;
                     if (indexA !== indexB) return indexA - indexB;
-                    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime(); // fallback to newest first
+                    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
                 });
                 setRoutines(sorted);
             } catch (e) {
                 setRoutines(baseRoutines);
             }
         } else {
-            // Sort by day of week by default if no saved order
             const sorted = sortRoutinesByDay(baseRoutines);
             setRoutines(sorted);
         }
@@ -211,7 +203,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
-                distance: 5, // 5px drag to activate
+                distance: 5,
             },
         }),
         useSensor(KeyboardSensor, {
@@ -229,7 +221,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
 
                 const newArray = arrayMove(items, oldIndex, newIndex);
                 localStorage.setItem('routine_order', JSON.stringify(newArray.map(r => r.id)));
-                
+
                 if (isDbMissing) {
                     localStorage.setItem('td_routines_fallback', JSON.stringify(newArray));
                 }
@@ -244,13 +236,13 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
     };
 
     const toggleDayInAddForm = (day: string) => {
-        setSelectedDays(prev => 
+        setSelectedDays(prev =>
             prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
         );
     };
 
     const toggleDayInEditForm = (day: string) => {
-        setEditDays(prev => 
+        setEditDays(prev =>
             prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
         );
     };
@@ -365,13 +357,13 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
     const formatDisplayDays = (daysList: string[]): string => {
         if (!daysList || daysList.length === 0) return 'No days selected';
         if (daysList.length === 7) return 'Every day';
-        
+
         const hasWeekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].every(d => daysList.includes(d));
         const hasWeekends = ['Saturday', 'Sunday'].every(d => daysList.includes(d));
-        
+
         if (hasWeekdays && daysList.length === 5) return 'Weekdays';
         if (hasWeekends && daysList.length === 2) return 'Weekends';
-        
+
         const ordered = DAYS_OF_WEEK.filter(d => daysList.includes(d));
         return ordered.map(d => DAYS_SHORT[d]).join(', ');
     };
@@ -380,23 +372,22 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
 
     return (
         <div className="h-full flex flex-col">
-            {/* Fallback Warning Banner */}
             {isDbMissing && (
-                <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2 animate-pulse">
-                    <Info size={16} className="shrink-0 mt-0.5" />
+                <div className="mb-3 p-3 bg-amber-100/70 dark:bg-amber-950/30 border border-amber-300/60 dark:border-amber-900 rounded-[16px] text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
+                    <Info size={15} className="shrink-0 mt-0.5" />
                     <div>
-                        <strong>Using Local Storage Fallback:</strong> Table `td_routines` not found in Supabase. Run the SQL schema in `database_routines.sql` to link it.
+                        <strong>Local Storage Mode:</strong> `td_routines` table not found in Supabase.
                     </div>
                 </div>
             )}
 
             {/* Add Routine Form */}
-            <form onSubmit={handleAdd} className="mb-6 space-y-3 bg-neutral-50/50 dark:bg-neutral-800/10 p-3 rounded-xl border border-neutral-100 dark:border-neutral-800/50">
+            <form onSubmit={handleAdd} className="mb-4 space-y-2.5 bg-white/55 dark:bg-white/[0.03] p-3 rounded-[18px] border border-black/[0.06] dark:border-white/[0.07] shrink-0">
                 <div className="flex gap-2">
                     <input
                         type="text"
                         placeholder="Add a new routine..."
-                        className="input text-sm flex-1 font-mono"
+                        className="input text-xs flex-1 font-mono py-1.5"
                         value={newTitle}
                         onChange={(e) => setNewTitle(e.target.value)}
                         required
@@ -404,7 +395,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                     />
                     <input
                         type="time"
-                        className="input text-sm w-28 font-mono"
+                        className="input text-xs w-28 font-mono py-1.5"
                         value={newTime}
                         onChange={(e) => setNewTime(e.target.value)}
                         required
@@ -413,7 +404,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                 </div>
 
                 <div className="space-y-1.5">
-                    <span className="text-[10px] font-semibold text-neutral-400 uppercase tracking-widest block">Repeat days</span>
+                    <span className="text-[9px] font-semibold text-neutral-500 uppercase tracking-widest block px-1">Repeat days</span>
                     <div className="flex justify-between gap-1">
                         {DAYS_OF_WEEK.map(day => {
                             const isSelected = selectedDays.includes(day);
@@ -423,10 +414,10 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                     type="button"
                                     onClick={() => toggleDayInAddForm(day)}
                                     className={cn(
-                                        "w-8 h-8 rounded-full text-xs font-semibold flex items-center justify-center transition-all cursor-pointer select-none",
-                                        isSelected 
-                                            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-sm" 
-                                            : "border border-neutral-200 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800 text-neutral-500"
+                                        "w-8 h-8 rounded-full text-xs font-semibold flex items-center justify-center transition-all cursor-pointer",
+                                        isSelected
+                                            ? "bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black shadow-sm"
+                                            : "tactile-pill text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
                                     )}
                                     title={day}
                                     disabled={loading}
@@ -441,7 +432,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                 <button
                     type="submit"
                     disabled={loading || !newTitle.trim() || selectedDays.length === 0}
-                    className="btn btn-primary w-full text-xs py-2 mt-1 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="btn btn-primary w-full text-xs py-2 flex items-center justify-center gap-1.5 disabled:opacity-40"
                 >
                     <Plus size={14} />
                     Add Routine
@@ -449,25 +440,25 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
             </form>
 
             {/* Routines List */}
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1 pb-20 scrollbar-thin scrollbar-thumb-neutral-200 dark:scrollbar-thumb-neutral-800">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 pb-16">
                 {/* TODAY highlight box */}
                 {today && routines.some(r => r.days.includes(today)) && (
-                    <div className="bg-yellow-500/5 dark:bg-yellow-500/10 border-2 border-yellow-200/50 dark:border-yellow-900/30 rounded-2xl p-4 relative overflow-hidden shadow-sm mb-4">
-                        <div className="flex items-center justify-between mb-3 border-b border-yellow-200/40 dark:border-yellow-900/20 pb-2">
+                    <div className="bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] rounded-[18px] p-3.5 relative overflow-hidden shadow-sm mb-3 text-[var(--note-yellow-ink)]">
+                        <div className="flex items-center justify-between mb-2.5 border-b border-black/10 pb-2">
                             <div className="flex items-center gap-2">
-                                <span className="flex h-2 w-2 rounded-full bg-yellow-500 animate-pulse" />
-                                <h3 className="text-xs font-bold text-yellow-800 dark:text-yellow-400 uppercase tracking-wider font-mono">Today's Routines</h3>
+                                <span className="flex h-2 w-2 rounded-full bg-black/70" />
+                                <h3 className="text-[11px] font-bold uppercase tracking-wider font-mono">Today&apos;s Routines</h3>
                             </div>
-                            <span className="text-[10px] font-semibold font-mono text-yellow-700 dark:text-yellow-500 bg-yellow-100 dark:bg-yellow-950/50 px-2 py-0.5 rounded-full flex items-center gap-1.5">
+                            <span className="text-[10px] font-semibold font-mono bg-black/10 px-2 py-0.5 rounded-full flex items-center gap-1.5">
                                 <span>{today}</span>
-                                <span className="w-1.5 h-1.5 rounded-full bg-yellow-400/50" />
+                                <span>•</span>
                                 <span>
                                     {routines.filter(r => r.days.includes(today) && completedToday.includes(r.id)).length}/
                                     {routines.filter(r => r.days.includes(today)).length}
                                 </span>
                             </span>
                         </div>
-                        
+
                         <div className="space-y-1">
                             {routines
                                 .filter(r => r.days.includes(today))
@@ -475,28 +466,30 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                 .map(routine => {
                                     const isCompletedToday = completedToday.includes(routine.id);
                                     return (
-                                        <div key={`today-${routine.id}`} className="flex items-center gap-3 py-2 border-b border-yellow-100/30 dark:border-yellow-950/10 last:border-0 animate-fade-in">
+                                        <div key={`today-${routine.id}`} className="flex items-center gap-2.5 py-1.5 border-b border-black/[0.06] last:border-0">
                                             <button
+                                                type="button"
                                                 onClick={() => toggleRoutineCompletedToday(routine.id)}
                                                 className={cn(
-                                                    "w-4 h-4 rounded border flex items-center justify-center transition-all cursor-pointer shrink-0",
+                                                    "w-4 h-4 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0",
                                                     isCompletedToday
-                                                        ? "bg-yellow-500 border-yellow-500 text-white dark:bg-yellow-500 dark:border-yellow-500"
-                                                        : "border-yellow-300 dark:border-yellow-700 hover:border-yellow-500 dark:hover:border-yellow-500 text-transparent"
+                                                        ? "bg-black border-black text-white"
+                                                        : "border-black/35 bg-white/50 hover:border-black/70 text-transparent"
                                                 )}
+                                                aria-label={`Mark ${routine.title} complete`}
                                             >
                                                 <Check size={10} className="stroke-[3]" />
                                             </button>
                                             <div className="min-w-0 flex-1">
                                                 <p className={cn(
-                                                    "text-xs font-mono truncate transition-all",
+                                                    "text-[11px] truncate transition-all",
                                                     isCompletedToday
-                                                        ? "text-neutral-400 dark:text-neutral-600 line-through"
-                                                        : "text-neutral-800 dark:text-neutral-200 font-semibold"
+                                                        ? "text-black/45 line-through"
+                                                        : "text-black font-semibold"
                                                 )}>
                                                     {routine.title}
                                                 </p>
-                                                <p className="text-[9px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1 mt-0.5">
+                                                <p className="text-[9px] text-black/60 flex items-center gap-1 mt-0.5 font-mono">
                                                     <Clock size={8} />
                                                     <span>{formatDisplayTime(routine.time)}</span>
                                                 </p>
@@ -510,7 +503,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                 )}
 
                 {displayedRoutines.length === 0 ? (
-                    <div className="text-center text-neutral-400 mt-10 text-xs">
+                    <div className="text-center text-neutral-400 mt-8 text-xs font-mono">
                         No routines yet. Create one above!
                     </div>
                 ) : (
@@ -533,11 +526,11 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                         disabled={isEditing || !isDesktop}
                                     >
                                         {isEditing ? (
-                                            <div className="p-3 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl space-y-3 shadow-md transition-all">
+                                            <div className="p-3 tactile-panel rounded-[18px] space-y-2.5 shadow-md">
                                                 <div className="flex gap-2">
                                                     <input
                                                         type="text"
-                                                        className="input text-sm flex-1 font-mono"
+                                                        className="input text-xs flex-1 font-mono py-1.5"
                                                         value={editTitle}
                                                         onChange={(e) => setEditTitle(e.target.value)}
                                                         required
@@ -545,7 +538,7 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                                     />
                                                     <input
                                                         type="time"
-                                                        className="input text-sm w-28 font-mono"
+                                                        className="input text-xs w-28 font-mono py-1.5"
                                                         value={editTime}
                                                         onChange={(e) => setEditTime(e.target.value)}
                                                         required
@@ -565,9 +558,9 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                                                     onClick={() => toggleDayInEditForm(day)}
                                                                     className={cn(
                                                                         "w-7 h-7 rounded-full text-[10px] font-semibold flex items-center justify-center transition-all cursor-pointer",
-                                                                        isSelected 
-                                                                            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" 
-                                                                            : "border border-neutral-200 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800 text-neutral-400"
+                                                                        isSelected
+                                                                            ? "bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black"
+                                                                            : "tactile-pill text-neutral-500"
                                                                     )}
                                                                     title={day}
                                                                     disabled={loading}
@@ -583,53 +576,55 @@ export default function RoutineColumnClient({ initialRoutines, isDbMissing }: Ro
                                                     <button
                                                         type="button"
                                                         onClick={() => setEditingId(null)}
-                                                        className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-500 transition-colors"
+                                                        className="w-7 h-7 rounded-full tactile-pill flex items-center justify-center text-neutral-500 cursor-pointer"
                                                         disabled={loading}
                                                     >
-                                                        <X size={14} />
+                                                        <X size={13} />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleSaveEdit(routine.id)}
                                                         disabled={loading || !editTitle.trim() || editDays.length === 0}
-                                                        className="p-1.5 rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity flex items-center justify-center"
+                                                        className="w-7 h-7 rounded-full bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black flex items-center justify-center cursor-pointer"
                                                     >
-                                                        <Check size={14} />
+                                                        <Check size={13} />
                                                     </button>
                                                 </div>
                                             </div>
                                         ) : (
-                                            <div className="group p-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800/60 rounded-xl hover:border-neutral-300 dark:hover:border-neutral-700 transition-all flex items-start justify-between shadow-sm cursor-grab active:cursor-grabbing">
-                                                <div className="space-y-1 min-w-0 flex-1 pr-3">
-                                                    <h4 className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate font-mono">
+                                            <div className="group p-3 tactile-pill rounded-[16px] hover:bg-white dark:hover:bg-[#32323a] transition-all flex items-start justify-between cursor-grab active:cursor-grabbing">
+                                                <div className="space-y-1 min-w-0 flex-1 pr-2">
+                                                    <h4 className="text-[11.5px] font-semibold text-neutral-800 dark:text-neutral-100 truncate">
                                                         {routine.title}
                                                     </h4>
                                                     <div className="flex items-center gap-1.5 text-[10px] text-neutral-500 dark:text-neutral-400">
                                                         <Clock size={10} className="text-neutral-400" />
                                                         <span>{formatDisplayDays(routine.days)}</span>
-                                                        <span className="text-neutral-300 dark:text-neutral-700">•</span>
-                                                        <span className="font-semibold text-neutral-600 dark:text-neutral-300">{formatDisplayTime(routine.time)}</span>
+                                                        <span className="opacity-40">•</span>
+                                                        <span className="font-semibold text-neutral-700 dark:text-neutral-300">{formatDisplayTime(routine.time)}</span>
                                                     </div>
                                                 </div>
 
                                                 <div className="flex gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <button
+                                                        type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             startEdit(routine);
                                                         }}
-                                                        className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+                                                        className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
                                                         title="Edit Routine"
                                                         disabled={loading}
                                                     >
                                                         <Edit3 size={12} />
                                                     </button>
                                                     <button
+                                                        type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             handleDelete(routine.id);
                                                         }}
-                                                        className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                                                        className="p-1.5 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 text-neutral-400 hover:text-red-600 transition-colors cursor-pointer"
                                                         title="Delete Routine"
                                                         disabled={loading}
                                                     >
