@@ -271,8 +271,12 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
           ))}
         </div>
 
-        {/* Desktop Type Filter Pills */}
-        <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+        {/* Type Filter Pills */}
+        <div
+          role="group"
+          aria-label="Filter by category"
+          className="flex items-center gap-1 sm:gap-1.5 w-full md:w-auto md:flex-wrap"
+        >
           {filters.map((f) => {
             const Icon = f.icon;
             const active = typeFilter === f.id;
@@ -281,15 +285,18 @@ export default function WatchlistClient({ initialMedia }: { initialMedia: MediaI
                 key={f.id}
                 type="button"
                 onClick={() => handleTypeChange(f.id)}
+                aria-label={f.label}
+                aria-pressed={active}
+                title={f.label}
                 className={cn(
-                  "px-3 py-1 text-[11px] rounded-full transition-all flex items-center gap-1.5 cursor-pointer",
+                  "flex-1 min-w-0 md:flex-initial h-9 md:h-auto md:px-3 md:py-1 text-[11px] rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation active:scale-95",
                   active
                     ? "bg-neutral-900 text-white dark:bg-[var(--note-yellow)] dark:text-black font-semibold shadow-sm"
                     : "tactile-pill text-neutral-700 dark:text-neutral-300 font-medium hover:bg-white dark:hover:bg-[#35353d]"
                 )}
               >
-                {Icon && <Icon size={13} strokeWidth={2} />}
-                <span>{f.label}</span>
+                {Icon && <Icon size={15} className="md:w-[13px] md:h-[13px] shrink-0" strokeWidth={2} />}
+                <span className={Icon ? "hidden md:inline" : ""}>{f.label}</span>
               </button>
             );
           })}
