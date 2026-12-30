@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Tag as TagIcon } from 'lucide-react';
+import { Calendar as CalendarIcon, Check, ChevronLeft, ChevronRight, Copy, Tag as TagIcon } from 'lucide-react';
 import { format, isToday, addDays, subDays } from 'date-fns';
 import { cn, getTagPillClass } from '@/lib/utils';
 import { extractHashtags } from '@/lib/hashtags';
@@ -151,9 +151,17 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
 
     const [noteInputValue, setNoteInputValue] = useState("");
     const [initialTopicFilter, setInitialTopicFilter] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
 
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const dailyId = daily?.id;
+
+    useEffect(() => {
+        return () => {
+            if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+        };
+    }, []);
 
     const scheduleSave = useCallback((nextLines: NoteLineItem[]) => {
         const serialized = serializeLines(nextLines);
@@ -213,6 +221,42 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
     } = useHashtagAutocomplete(activeLineText, setActiveLineText, allTags || []);
 
     const fullContent = useMemo(() => serializeLines(lines), [lines]);
+    const hasContent = useMemo(() => lines.some((l) => l.text.trim().length > 0), [lines]);
+
+    const handleCopyJournal = useCallback(async () => {
+        if (!hasContent) return;
+        let success = false;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(fullContent);
+                success = true;
+            }
+        } catch {
+            success = false;
+        }
+
+        if (!success) {
+            try {
+                const fallback = document.createElement('textarea');
+                fallback.value = fullContent;
+                fallback.setAttribute('readonly', '');
+                fallback.style.position = 'fixed';
+                fallback.style.opacity = '0';
+                document.body.appendChild(fallback);
+                fallback.select();
+                success = document.execCommand('copy');
+                document.body.removeChild(fallback);
+            } catch (err) {
+                console.error('Failed to copy journal text', err);
+            }
+        }
+
+        if (success) {
+            setCopied(true);
+            if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+            copyTimeoutRef.current = setTimeout(() => setCopied(false), 1800);
+        }
+    }, [fullContent, hasContent]);
 
     const dailyTags = daily?.tags;
     const displayTags = useMemo(() => {
@@ -542,7 +586,7 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
                             </div>
                         </div>
 
-                        {/* Right: Hashtag Pills + Tag Selector */}
+                        {/* Right: Hashtag Pills + Tag Selector + Quick Copy */}
                         <div className="flex items-center gap-2 shrink-0 flex-wrap">
                             {displayTags.length > 0 && (
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -611,6 +655,26 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
                                     )}
                                 </div>
                             )}
+
+                            <button
+                                type="button"
+                                onClick={handleCopyJournal}
+                                disabled={!hasContent}
+                                className={cn(
+                                    "flex items-center gap-1.5 tactile-pill rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shrink-0",
+                                    copied
+                                        ? "text-emerald-700 dark:text-emerald-400"
+                                        : "text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white",
+                                    hasContent
+                                        ? "cursor-pointer active:scale-95"
+                                        : "opacity-40 cursor-not-allowed"
+                                )}
+                                aria-label={copied ? "Journal text copied" : "Copy journal text"}
+                                title={copied ? "Copied!" : "Copy journal text"}
+                            >
+                                {copied ? <Check size={13} strokeWidth={2.2} /> : <Copy size={13} strokeWidth={1.8} />}
+                                <span>{copied ? 'Copied' : 'Copy'}</span>
+                            </button>
                         </div>
                     </div>
 
@@ -702,10 +766,30 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
 
                         {/* Mobile Notes Preview */}
                         <div className="md:hidden flex-1 rounded-[18px] bg-[var(--note-yellow)] border border-[var(--note-yellow-border)] p-4 overflow-y-auto">
-                            <h3 className="text-[9.5px] font-bold text-black/55 uppercase tracking-widest mb-3">
-                                Today&apos;s Notes
-                            </h3>
-                            {lines.some((l) => l.text.trim().length > 0) ? (
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                                <h3 className="text-[9.5px] font-bold text-black/55 uppercase tracking-widest">
+                                    Today&apos;s Notes
+                                </h3>
+                                <button
+                                    type="button"
+                                    onClick={handleCopyJournal}
+                                    disabled={!hasContent}
+                                    className={cn(
+                                        "flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium border border-black/10 bg-white/55 transition-all shrink-0 touch-manipulation",
+                                        copied
+                                            ? "text-emerald-800 bg-white/85"
+                                            : "text-black/75 hover:bg-white/80",
+                                        hasContent
+                                            ? "cursor-pointer active:scale-95"
+                                            : "opacity-40 cursor-not-allowed"
+                                    )}
+                                    aria-label={copied ? "Journal text copied" : "Copy journal text"}
+                                >
+                                    {copied ? <Check size={11} strokeWidth={2.2} /> : <Copy size={11} strokeWidth={1.9} />}
+                                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                                </button>
+                            </div>
+                            {hasContent ? (
                                 <div className="space-y-2">
                                     {[...lines]
                                         .filter((l) => l.text.trim().length > 0)
@@ -732,6 +816,9 @@ export default function DailyEditor({ daily, date, allTags }: { daily?: Daily; d
                                 <div className="font-typewriter text-[11px] text-black/45 italic text-center py-6">No notes yet today.</div>
                             )}
                         </div>
+                        <span className="sr-only" role="status" aria-live="polite">
+                            {copied ? 'Journal copied to clipboard' : ''}
+                        </span>
                     </div>
                 </>
             ) : (
