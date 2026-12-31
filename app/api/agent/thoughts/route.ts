@@ -5,8 +5,10 @@ import { authorizeAgent, jsonResponse, parseLimit } from '../_lib';
 // GET /api/agent/thoughts?limit=N
 //   - limit defaults to 100, maximum 500.
 //   - Returns a JSON array of
-//     { id, content, color, created_at, updated_at }, newest first
-//     (same order as the app's thoughts list).
+//     { id, content, created_at, updated_at }, newest first
+//     (same order as the app's thoughts list). td_thoughts has no
+//     color column; the app derives card colours from the id in the UI
+//     (see actions/thoughts.ts ThoughtItem, components/ThoughtsClient.tsx).
 //   - Auth and security model: see ../_lib.ts. The query is hard-scoped
 //     to td_thoughts and AGENT_USER_ID; there are no write handlers.
 
@@ -33,7 +35,7 @@ export async function GET(request: Request) {
 
     const { data, error } = await supabase
         .from('td_thoughts')
-        .select('id, content, color, created_at, updated_at')
+        .select('id, content, created_at, updated_at')
         .eq('user_id', agentUserId)
         .order('created_at', { ascending: false })
         .limit(limit);
@@ -46,7 +48,6 @@ export async function GET(request: Request) {
     const thoughts = (data ?? []).map((row) => ({
         id: row.id,
         content: row.content,
-        color: row.color,
         created_at: row.created_at,
         updated_at: row.updated_at,
     }));

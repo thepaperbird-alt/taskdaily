@@ -62,7 +62,7 @@ internal fields are never returned. Invalid parameters get a `400`.
 | `GET /api/agent/tasks` | `status` = `open` \| `completed` \| `all` (default `all`), `limit` (default 200, max 500) | Tasks (`td_tasks`): `id`, `title`, `completed`, `source`, `tags` (`name`, `color`), `created_at`, newest first |
 | `GET /api/agent/routines` | `day` = full day name such as `Monday` (optional), `limit` (default 100, max 500) | Routines (`td_routines`): `id`, `title`, `time`, `days`, `created_at`, `updated_at`, by time of day |
 | `GET /api/agent/lists` | `status` = `to_watch` \| `current` \| `completed` \| `all` (default `all`), `type` = `movie` \| `tv` \| `game` \| `gadget` \| `travel` \| `book` \| `all` (default `all`), `limit` (default 200, max 500) | Lists/watchlist items (`td_media`): `id`, `title`, `summary`, `type`, `status`, `platform`, `season`, `medium`, `created_at`, `updated_at`, in list order |
-| `GET /api/agent/thoughts` | `limit` (default 100, max 500) | Thoughts (`td_thoughts`): `id`, `content`, `color`, `created_at`, `updated_at`, newest first |
+| `GET /api/agent/thoughts` | `limit` (default 100, max 500) | Thoughts (`td_thoughts`): `id`, `content`, `created_at`, `updated_at`, newest first |
 
 Requests must send the header `Authorization: Bearer <AGENT_API_TOKEN>`.
 Missing or wrong tokens get a `401`. If the server env vars below are not set,
