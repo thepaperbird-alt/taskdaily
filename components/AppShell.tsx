@@ -1,6 +1,7 @@
 import React from 'react';
 import Header from './Header';
 import MobileNav from './MobileNav';
+import CaesarChatButton from './CaesarChatButton';
 
 interface AppShellProps {
   activeTab: 'tasks' | 'watchlist' | 'thoughts' | 'wallet';
@@ -25,6 +26,7 @@ export default function AppShell({
       </div>
 
       <MobileNav activeTab={mobileActiveTab || activeTab} />
+      <CaesarChatButton />
     </main>
   );
 }
