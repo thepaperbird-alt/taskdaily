@@ -65,9 +65,13 @@ export async function GET(request: Request) {
         title: row.title,
         completed: row.completed,
         source: row.source,
+        // PostgREST returns the embedded tag as an object, but without
+        // generated Database types TS infers it as an array; accept both.
         tags: (row.td_task_tags ?? [])
-            .map((link) => link.tag)
-            .filter(Boolean)
+            .flatMap((link) => {
+                const tag = link.tag;
+                return Array.isArray(tag) ? tag : tag ? [tag] : [];
+            })
             .map((tag) => ({ name: tag.name, color: tag.color })),
         created_at: row.created_at,
     }));
