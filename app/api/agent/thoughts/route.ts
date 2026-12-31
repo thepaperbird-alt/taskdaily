@@ -1,6 +1,6 @@
-import { authorizeAgent, jsonResponse, parseLimit } from '../_lib';
+import { authorizeAgent, jsonResponse, parseJsonBody, parseLimit, stringField } from '../_lib';
 
-// Read-only thoughts endpoint for Caesar (Mahesh's agent).
+// Thoughts endpoint (read + add, no delete) for Caesar (Mahesh's agent).
 //
 // GET /api/agent/thoughts?limit=N
 //   - limit defaults to 100, maximum 500.
@@ -10,7 +10,7 @@ import { authorizeAgent, jsonResponse, parseLimit } from '../_lib';
 //     color column; the app derives card colours from the id in the UI
 //     (see actions/thoughts.ts ThoughtItem, components/ThoughtsClient.tsx).
 //   - Auth and security model: see ../_lib.ts. The query is hard-scoped
-//     to td_thoughts and AGENT_USER_ID; there are no write handlers.
+//     to td_thoughts and AGENT_USER_ID.
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -53,4 +53,40 @@ export async function GET(request: Request) {
     }));
 
     return jsonResponse(thoughts, 200);
+}
+
+// POST /api/agent/thoughts { content }
+//   - Inserts a thought mirroring actions/thoughts.ts addThought
+//     (order_index = max + 1024).
+export async function POST(request: Request) {
+    const auth = authorizeAgent(request, 'thoughts');
+    if (!auth.ok) return auth.response;
+    const { supabase, agentUserId } = auth.context;
+
+    const parsed = await parseJsonBody(request, ['content']);
+    if (!parsed.ok) return parsed.response;
+
+    const content = stringField(parsed.body, 'content', { required: true, maxLength: 2000 });
+    if (!content) {
+        return jsonResponse({ error: 'Invalid "content", expected a non-empty string up to 2000 characters' }, 400);
+    }
+
+    const { data: existing } = await supabase
+        .from('td_thoughts')
+        .select('order_index')
+        .eq('user_id', agentUserId)
+        .order('order_index', { ascending: false })
+        .limit(1);
+    const nextOrder = existing && existing.length > 0 ? existing[0].order_index + 1024 : 1024;
+
+    const { data: thought, error } = await supabase
+        .from('td_thoughts')
+        .insert({ user_id: agentUserId, content, order_index: nextOrder })
+        .select('id, content, created_at, updated_at')
+        .single();
+    if (error || !thought) {
+        console.error('Error adding thought for agent endpoint:', error);
+        return jsonResponse({ error: 'Failed to add thought' }, 500);
+    }
+    return jsonResponse(thought, 201);
 }
