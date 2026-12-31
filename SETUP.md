@@ -48,19 +48,25 @@
 ## Deployment
 Deploy to Vercel and add the environment variables in the project settings.
 
-## Agent Journal Read Endpoint (Optional)
+## Agent Read Endpoints (Optional)
 
-`GET /api/agent/dailies?from=YYYY-MM-DD&to=YYYY-MM-DD` lets a personal agent
-(Caesar) read journal entries (`td_dailies`) without a browser login, so daily
-entries do not have to be copied into chat by hand. It is **read-only**: there
-are no write handlers, the query is hard-scoped to a single user, and it only
-returns `entry_date`, `content` and `created_at`, ordered by date ascending.
-`from`/`to` default to the last 7 days (UTC) and the range is capped at 366
-days.
+These endpoints let a personal agent (Caesar) read TaskDaily data without a
+browser login, so entries do not have to be copied into chat by hand. They are
+**read-only**: there are no write handlers, every query is hard-scoped to a
+single table and a single user (`AGENT_USER_ID`), and `user_id` and other
+internal fields are never returned. Invalid parameters get a `400`.
+
+| Route | Parameters | Returns |
+| --- | --- | --- |
+| `GET /api/agent/dailies` | `from`, `to` (`YYYY-MM-DD`, default last 7 days UTC, range capped at 366 days) | Journal entries (`td_dailies`): `entry_date`, `content`, `created_at`, date ascending |
+| `GET /api/agent/tasks` | `status` = `open` \| `completed` \| `all` (default `all`), `limit` (default 200, max 500) | Tasks (`td_tasks`): `id`, `title`, `completed`, `source`, `tags` (`name`, `color`), `created_at`, newest first |
+| `GET /api/agent/routines` | `day` = full day name such as `Monday` (optional), `limit` (default 100, max 500) | Routines (`td_routines`): `id`, `title`, `time`, `days`, `created_at`, `updated_at`, by time of day |
+| `GET /api/agent/lists` | `status` = `to_watch` \| `current` \| `completed` \| `all` (default `all`), `type` = `movie` \| `tv` \| `game` \| `gadget` \| `travel` \| `book` \| `all` (default `all`), `limit` (default 200, max 500) | Lists/watchlist items (`td_media`): `id`, `title`, `summary`, `type`, `status`, `platform`, `season`, `medium`, `created_at`, `updated_at`, in list order |
+| `GET /api/agent/thoughts` | `limit` (default 100, max 500) | Thoughts (`td_thoughts`): `id`, `content`, `color`, `created_at`, `updated_at`, newest first |
 
 Requests must send the header `Authorization: Bearer <AGENT_API_TOKEN>`.
 Missing or wrong tokens get a `401`. If the server env vars below are not set,
-the endpoint returns a generic `500` and exposes nothing.
+the endpoints return a generic `500` and expose nothing.
 
 ### Extra environment variables
 
@@ -72,8 +78,8 @@ must never be committed to git.
 | Variable | What it is | Where to get it |
 | --- | --- | --- |
 | `AGENT_API_TOKEN` | A long random secret the agent presents as a Bearer token. Generate one yourself, e.g. `openssl rand -hex 32`. The same value goes into the agent's secure credential store — never paste it into chat, code or docs. | You generate it; it exists nowhere else. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key. It **bypasses Row Level Security for the whole database**, which is why it stays in Vercel's server env and is never given to the agent. The endpoint uses it only to read `td_dailies` for `AGENT_USER_ID`. | Supabase Dashboard > Project Settings > API Keys (the `service_role` secret key). |
-| `AGENT_USER_ID` | The Supabase auth user UUID whose journal entries the endpoint may read. | Supabase Dashboard > Authentication > Users — copy the `UID` of your user. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key. It **bypasses Row Level Security for the whole database**, which is why it stays in Vercel's server env and is never given to the agent. The endpoints use it only to read the tables above for `AGENT_USER_ID`. | Supabase Dashboard > Project Settings > API Keys (the `service_role` secret key). |
+| `AGENT_USER_ID` | The Supabase auth user UUID whose data the endpoints may read. | Supabase Dashboard > Authentication > Users — copy the `UID` of your user. |
 
 Example (placeholders only — never commit real values):
 
@@ -88,4 +94,4 @@ AGENT_USER_ID=your_supabase_auth_user_uuid
 Generate a new token (`openssl rand -hex 32`), update `AGENT_API_TOKEN` in
 Vercel, redeploy, and update the copy in the agent's secure credential store.
 The old token stops working as soon as the redeploy is live. Removing
-`AGENT_API_TOKEN` (and redeploying) disables the endpoint entirely.
+`AGENT_API_TOKEN` (and redeploying) disables the endpoints entirely.
