@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Shared plumbing for the read-only agent endpoints (/api/agent/*).
+// Shared plumbing for the agent endpoints (/api/agent/*).
 //
 // Security model (same for every route):
 //   - Requires `Authorization: Bearer <AGENT_API_TOKEN>`, compared in
@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 //   - The Supabase service-role key stays server-side only (Vercel env var,
 //     never NEXT_PUBLIC_, never sent to the agent). It bypasses RLS, so
 //     every query in these routes is hard-scoped to one table and one user
-//     (AGENT_USER_ID), and the routes expose no write handlers at all.
+//     (AGENT_USER_ID), and writes are add/update only — no route exposes DELETE.
 //   - Revoke access by rotating AGENT_API_TOKEN in Vercel and redeploying.
 
 // The app has no generated Database types, so the client is the untyped
@@ -101,4 +101,69 @@ export function parseDate(value: string): Date | null {
 
 export function formatDate(date: Date): string {
     return date.toISOString().slice(0, 10);
+}
+
+// --- Write helpers (POST/PATCH handlers) ---
+// Writes are add/update only: no route exposes DELETE, and every query
+// stays hard-scoped to AGENT_USER_ID exactly like the reads.
+
+export type JsonBodyResult =
+    | { ok: true; body: Record<string, unknown> }
+    | { ok: false; response: NextResponse };
+
+// Parses a JSON object body. Malformed JSON, arrays and scalars get a 400.
+// Unknown fields are rejected (strict) so typos fail loudly instead of
+// being silently dropped.
+export async function parseJsonBody(
+    request: Request,
+    allowedFields: readonly string[]
+): Promise<JsonBodyResult> {
+    let parsed: unknown;
+    try {
+        parsed = await request.json();
+    } catch {
+        return { ok: false, response: jsonResponse({ error: 'Request body must be valid JSON' }, 400) };
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        return { ok: false, response: jsonResponse({ error: 'Request body must be a JSON object' }, 400) };
+    }
+    const body = parsed as Record<string, unknown>;
+    for (const key of Object.keys(body)) {
+        if (!allowedFields.includes(key)) {
+            return {
+                ok: false,
+                response: jsonResponse({ error: `Unknown field "${key}"` }, 400),
+            };
+        }
+    }
+    return { ok: true, body };
+}
+
+// Validates an optional/required string field. Returns the trimmed value,
+// null when absent and not required, or undefined when invalid.
+export function stringField(
+    body: Record<string, unknown>,
+    field: string,
+    options: { required?: boolean; maxLength: number }
+): string | null | undefined {
+    const value = body[field];
+    if (value === undefined || value === null) {
+        return options.required ? undefined : null;
+    }
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return options.required ? undefined : null;
+    if (trimmed.length > options.maxLength) return undefined;
+    return trimmed;
+}
+
+// Today's date (YYYY-MM-DD) in Asia/Kolkata, Mahesh's timezone, so a
+// journal append late at night lands on his calendar day, not UTC's.
+export function todayInKolkata(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(now);
 }

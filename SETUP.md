@@ -48,13 +48,15 @@
 ## Deployment
 Deploy to Vercel and add the environment variables in the project settings.
 
-## Agent Read Endpoints (Optional)
+## Agent Endpoints (Optional)
 
 These endpoints let a personal agent (Caesar) read TaskDaily data without a
-browser login, so entries do not have to be copied into chat by hand. They are
-**read-only**: there are no write handlers, every query is hard-scoped to a
-single table and a single user (`AGENT_USER_ID`), and `user_id` and other
-internal fields are never returned. Invalid parameters get a `400`.
+browser login, so entries do not have to be copied into chat by hand. Reads cover journal, tasks, routines, lists and thoughts. Writes are
+**add/update only — there is no DELETE anywhere** (journal writes only
+append a line, never overwrite), every query is hard-scoped to a single
+table and a single user (`AGENT_USER_ID`), and `user_id` and other
+internal fields are never returned. Invalid parameters or bodies get a
+`400`; unknown JSON fields are rejected. The Wallet tab is not exposed.
 
 | Route | Parameters | Returns |
 | --- | --- | --- |
@@ -63,6 +65,12 @@ internal fields are never returned. Invalid parameters get a `400`.
 | `GET /api/agent/routines` | `day` = full day name such as `Monday` (optional), `limit` (default 100, max 500) | Routines (`td_routines`): `id`, `title`, `time`, `days`, `created_at`, `updated_at`, by time of day |
 | `GET /api/agent/lists` | `status` = `to_watch` \| `current` \| `completed` \| `all` (default `all`), `type` = `movie` \| `tv` \| `game` \| `gadget` \| `travel` \| `book` \| `all` (default `all`), `limit` (default 200, max 500) | Lists/watchlist items (`td_media`): `id`, `title`, `summary`, `type`, `status`, `platform`, `season`, `medium`, `created_at`, `updated_at`, in list order |
 | `GET /api/agent/thoughts` | `limit` (default 100, max 500) | Thoughts (`td_thoughts`): `id`, `content`, `created_at`, `updated_at`, newest first |
+| `POST /api/agent/tasks` | JSON `{ title, tags? }` (title ≤ 500 chars; tags ≤ 10 names, `#hashtags` in the title merged in, find-or-created) | Created task with `tags`, `201`. Linked to today's journal row like the app |
+| `PATCH /api/agent/tasks` | JSON `{ id, completed }` | Updated task; `404` if not this user's |
+| `POST /api/agent/lists` | JSON `{ title, type, summary?, status? = to_watch, platform?, season?, medium? }` | Created item at top of its status column, `201`; `409` with the existing item when title (case-insensitive) + type already exists |
+| `PATCH /api/agent/lists` | JSON `{ id, status?, summary?, platform?, season?, medium? }` | Updated item; `404` if not this user's |
+| `POST /api/agent/thoughts` | JSON `{ content }` (≤ 2000 chars) | Created thought, `201` |
+| `POST /api/agent/dailies` | JSON `{ append, entry_date? }` (append ≤ 2000 chars; date defaults to today in Asia/Kolkata) | Resulting journal entry; `201` when the day was created, `200` when appended. Never overwrites |
 
 Requests must send the header `Authorization: Bearer <AGENT_API_TOKEN>`.
 Missing or wrong tokens get a `401`. If the server env vars below are not set,
@@ -78,8 +86,8 @@ must never be committed to git.
 | Variable | What it is | Where to get it |
 | --- | --- | --- |
 | `AGENT_API_TOKEN` | A long random secret the agent presents as a Bearer token. Generate one yourself, e.g. `openssl rand -hex 32`. The same value goes into the agent's secure credential store — never paste it into chat, code or docs. | You generate it; it exists nowhere else. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key. It **bypasses Row Level Security for the whole database**, which is why it stays in Vercel's server env and is never given to the agent. The endpoints use it only to read the tables above for `AGENT_USER_ID`. | Supabase Dashboard > Project Settings > API Keys (the `service_role` secret key). |
-| `AGENT_USER_ID` | The Supabase auth user UUID whose data the endpoints may read. | Supabase Dashboard > Authentication > Users — copy the `UID` of your user. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key. It **bypasses Row Level Security for the whole database**, which is why it stays in Vercel's server env and is never given to the agent. The endpoints use it only on the tables above for `AGENT_USER_ID`. | Supabase Dashboard > Project Settings > API Keys (the `service_role` secret key). |
+| `AGENT_USER_ID` | The Supabase auth user UUID whose data the endpoints may read and write. | Supabase Dashboard > Authentication > Users — copy the `UID` of your user. |
 
 Example (placeholders only — never commit real values):
 
