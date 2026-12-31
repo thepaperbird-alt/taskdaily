@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // Shared plumbing for the read-only agent endpoints (/api/agent/*).
 //
@@ -13,8 +13,14 @@ import { createClient } from '@supabase/supabase-js';
 //     (AGENT_USER_ID), and the routes expose no write handlers at all.
 //   - Revoke access by rotating AGENT_API_TOKEN in Vercel and redeploying.
 
+// The app has no generated Database types, so the client is the untyped
+// public-schema client createClient infers at the call site below.
+// ReturnType<typeof createClient> does not work here: it resolves the
+// generics to unknown/never instead of the inferred any/"public".
+export type AgentSupabaseClient = SupabaseClient<any, 'public', 'public', any, any>;
+
 export type AgentContext = {
-    supabase: ReturnType<typeof createClient>;
+    supabase: AgentSupabaseClient;
     agentUserId: string;
 };
 
