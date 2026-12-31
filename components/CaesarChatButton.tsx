@@ -2,7 +2,8 @@
  * Floating "Talk to Caesar" shortcut.
  *
  * Caesar is Mahesh's Muse agent. Muse has no public chat API to embed,
- * so this simply opens Muse (muse.ai) in a new tab.
+ * so this opens his TaskDaily side chat with Caesar
+ * (muse.ai/thread/d21cc6d5-0059-4c66-a632-5e5541295289) in a new tab.
  *
  * Rendered from AppShell, so it appears on the authenticated app pages
  * (Tasks/Journal/Routines, Lists, Thoughts, Wallet) and not on /login.
@@ -12,7 +13,7 @@
 export default function CaesarChatButton() {
     return (
         <a
-            href="https://muse.ai"
+            href="https://muse.ai/thread/d21cc6d5-0059-4c66-a632-5e5541295289"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Talk to Caesar"
